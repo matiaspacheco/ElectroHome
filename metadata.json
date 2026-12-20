@@ -1,0 +1,6 @@
+{
+  "name": "ElectroHome",
+  "description": "Diseñador Eléctrico y Domótico residencial offline-first para Android con gestión de proyectos en SQLite, copias de seguridad y arquitectura modular.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

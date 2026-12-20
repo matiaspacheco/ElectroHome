@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">ElectroHome</string>
+    <string name="app_subtitle">Diseñador Eléctrico y Domótico</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_projects">Proyectos</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_help">Ayuda</string>
+    <string name="disclaimer_banner">Herramienta de asistencia y documentación preliminar. Requiere revisión profesional; no constituye certificación normativa.</string>
+    <string name="brand_logo_desc">Logotipo de ElectroHome</string>
+    <string name="hero_image_desc">Vivienda inteligente moderna iluminada al atardecer</string>
+    <string name="empty_projects_desc">Ilustración técnica de plano eléctrico residencial y tablero DIN</string>
+    <string name="back_button_desc">Volver atrás</string>
+    <string name="settings_button_desc">Abrir configuración</string>
+    <string name="menu_button_desc">Abrir menú rápido</string>
+    <string name="add_project_desc">Crear nuevo proyecto</string>
+    <string name="search_projects_hint">Buscar por nombre, cliente o localidad…</string>
+    <string name="delete_confirm_title">¿Eliminar proyecto?</string>
+    <string name="delete_confirm_message">Esta acción eliminará el proyecto y su historial local de forma permanente. No se puede deshacer.</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Eliminar</string>
+    <string name="save">Guardar</string>
+</resources>

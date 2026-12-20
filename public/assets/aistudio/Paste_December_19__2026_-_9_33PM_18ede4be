@@ -1,0 +1,1037 @@
+# DESARROLLO DE UNA APLICACIÓN ANDROID PROFESIONAL — DISEÑO ELÉCTRICO, TABLEROS Y DOMÓTICA RESIDENCIAL
+
+Quiero que actúes como un equipo profesional de desarrollo de software compuesto por: arquitecto de software, desarrollador Flutter, diseñador UX/UI, especialista en bases de datos, especialista en instalaciones eléctricas y especialista en automatización residencial.
+
+Tu tarea es desarrollar una aplicación Android REAL, COMPLETA, INTERACTIVA Y FUNCIONAL para diseñar instalaciones eléctricas domiciliarias, tableros eléctricos y sistemas de domótica.
+
+**No quiero una maqueta, una página web disfrazada de aplicación, una demostración estática ni una interfaz con botones decorativos. Quiero una aplicación Android que pueda utilizarse de verdad, guardar proyectos, modificar diseños, realizar operaciones, generar documentos y funcionar sin conexión a Internet en sus funciones principales.**
+
+Debes utilizar como documentos de referencia:
+
+1. El PDF adjunto llamado Documento Maestro — Aplicación Android para diseño de instalaciones eléctricas, tableros y domótica residencial. Es la especificación funcional y técnica principal.
+2. La imagen conceptual adjunta con las cuatro pantallas de la aplicación. Es la referencia visual que debes respetar.
+
+El documento maestro tiene prioridad sobre cualquier interpretación que hagas. No elimines funcionalidades ni simplifiques módulos importantes sin explicarlo y solicitar aprobación.
+
+---
+
+# 1. IDENTIDAD Y OBJETIVO DE LA APLICACIÓN
+
+Nombre provisional: **Diseñador Eléctrico y Domótico**.
+
+El nombre comercial debe poder modificarse posteriormente.
+
+La aplicación estará destinada a usuarios principiantes, estudiantes, instaladores y profesionales que necesiten diseñar, organizar, documentar y revisar instalaciones eléctricas residenciales.
+
+Debe permitir trabajar con:
+
+- Instalaciones eléctricas monofásicas.
+- Instalaciones eléctricas trifásicas.
+- Tableros eléctricos principales y seccionales.
+- Circuitos de iluminación.
+- Tomacorrientes.
+- Cargas especiales.
+- Protecciones eléctricas.
+- Distribución de componentes en gabinetes.
+- Automatización residencial cableada.
+- Automatización residencial inalámbrica.
+- Planos y esquemas eléctricos.
+- Cálculos y verificaciones.
+- Listados de materiales.
+- Informes técnicos PDF.
+
+Idioma: español.
+
+País de referencia: Argentina.
+
+Unidades: sistema métrico.
+
+---
+
+# 2. TECNOLOGÍA Y ARQUITECTURA
+
+Desarrolla la aplicación utilizando:
+
+- Flutter.
+- Dart.
+- Material 3.
+- SQLite para almacenamiento local.
+- Una arquitectura modular y mantenible.
+- Separación entre interfaz, lógica de negocio, base de datos, cálculos, validaciones, representación gráfica y generación de documentos.
+
+La aplicación debe ser Android nativa mediante Flutter, no una aplicación web dentro de un WebView.
+
+Utiliza paquetes estables y compatibles. Antes de incorporar una dependencia, comprueba su compatibilidad con la versión de Flutter seleccionada.
+
+Arquitectura sugerida:
+
+- Presentation: pantallas, widgets y navegación.
+- Domain: entidades, modelos y reglas de negocio.
+- Data: repositorios y persistencia.
+- Core: utilidades, configuración y componentes comunes.
+- Features: módulos funcionales independientes.
+- Services: PDF, exportación, importación y procesamiento.
+- Engineering: cálculos y validaciones eléctricas.
+- Automation: modelos de dispositivos, protocolos y automatizaciones.
+
+La aplicación debe funcionar sin Internet para:
+
+- Crear proyectos.
+- Editar proyectos.
+- Guardar cambios.
+- Diseñar tableros.
+- Crear circuitos.
+- Organizar componentes.
+- Crear diseños domóticos.
+- Ejecutar verificaciones disponibles localmente.
+- Generar PDF.
+- Consultar el catálogo local.
+
+La conexión a Internet será opcional para futuras actualizaciones, catálogos externos e integraciones.
+
+No dependas de un servidor obligatorio para que la aplicación funcione.
+
+---
+
+# 3. DISEÑO VISUAL Y EXPERIENCIA DE USUARIO
+
+Utiliza la imagen adjunta como referencia visual principal.
+
+Quiero una aplicación elegante, profesional, minimalista, moderna y tecnológica.
+
+## Identidad visual
+
+Paleta de colores:
+
+- Azul profundo como color principal.
+- Blanco para superficies y fondos claros.
+- Celeste eléctrico para acciones y elementos destacados.
+- Turquesa para automatización y estados positivos.
+- Gris neutro para información secundaria.
+- Colores de advertencia y error claramente diferenciados.
+
+No quiero una interfaz recargada ni excesivamente técnica.
+
+Quiero que parezca una aplicación profesional de ingeniería y diseño, pero que un principiante pueda comprender.
+
+## Diseño de componentes
+
+Utiliza:
+
+- Tarjetas con esquinas redondeadas.
+- Iconografía moderna y consistente.
+- Botones grandes y fáciles de pulsar.
+- Tipografía clara.
+- Jerarquía visual bien definida.
+- Animaciones suaves.
+- Transiciones naturales entre pantallas.
+- Indicadores de progreso.
+- Mensajes de confirmación.
+- Ventanas de advertencia comprensibles.
+- Menús contextuales.
+- Paneles de edición.
+- Buscadores y filtros.
+- Gestos táctiles cuando sean útiles.
+
+Evita pantallas saturadas de información. Divide los datos técnicos en secciones, pestañas y paneles desplegables.
+
+## Pantallas de referencia
+
+La aplicación debe mantener la organización conceptual de las cuatro pantallas de la imagen:
+
+1. Inicio: panel principal con proyectos y accesos a Instalación Eléctrica, Tablero Eléctrico, Domótica y Documentación.
+2. Tablero: editor gráfico del gabinete y sus componentes.
+3. Domótica: dispositivos, protocolos y automatizaciones.
+4. Documentación: resumen, esquemas, materiales y exportación PDF.
+
+Estas cuatro pantallas son una referencia de diseño, no un límite. Debes desarrollar todas las pantallas necesarias para que cada módulo funcione correctamente.
+
+---
+
+# 4. PANTALLA DE INICIO
+
+Crear un dashboard profesional.
+
+Debe incluir:
+
+- Nombre y logotipo de la aplicación.
+- Saludo inicial.
+- Botón para crear proyecto.
+- Lista de proyectos recientes.
+- Acceso a todos los proyectos.
+- Acceso a instalaciones eléctricas.
+- Acceso al diseñador de tableros.
+- Acceso a domótica.
+- Acceso al catálogo de componentes.
+- Acceso a documentación y PDF.
+- Acceso a configuración.
+- Acceso a ayuda.
+- Acceso a About.
+
+Cada proyecto debe mostrar información resumida:
+
+- Nombre.
+- Dirección o ubicación opcional.
+- Tipo de instalación.
+- Fecha de creación.
+- Última modificación.
+- Estado del proyecto.
+- Porcentaje de avance, calculado a partir de tareas reales.
+
+Los botones deben navegar a módulos reales.
+
+No crees accesos que no conduzcan a una función implementada.
+
+---
+
+# 5. GESTIÓN DE PROYECTOS
+
+Implementar un sistema completo de proyectos.
+
+Permitir:
+
+- Crear.
+- Editar.
+- Duplicar.
+- Eliminar con confirmación.
+- Archivar.
+- Buscar.
+- Filtrar.
+- Guardar automáticamente.
+- Recuperar proyectos.
+- Exportar proyectos.
+- Importar proyectos desde un archivo compatible.
+
+Cada proyecto tendrá:
+
+- Nombre.
+- Cliente.
+- Dirección.
+- Localidad.
+- Provincia.
+- País.
+- Tipo de vivienda.
+- Cantidad de plantas.
+- Tipo de suministro.
+- Tensión y frecuencia, configurables.
+- Observaciones.
+- Fecha de creación.
+- Fecha de modificación.
+- Estado de desarrollo.
+
+La información debe guardarse realmente en SQLite.
+
+No uses listas en memoria como sustituto de una base de datos persistente.
+
+Implementa guardado automático y mecanismos para evitar la pérdida de datos ante cierres inesperados.
+
+---
+
+# 6. MÓDULO DE INSTALACIÓN ELÉCTRICA
+
+Crear un módulo completo para organizar el diseño eléctrico de una vivienda.
+
+## Ambientes
+
+Permitir agregar, editar y eliminar:
+
+- Dormitorios.
+- Cocina.
+- Baño.
+- Living.
+- Comedor.
+- Lavadero.
+- Garaje.
+- Patio.
+- Pasillos.
+- Exterior.
+- Otros ambientes personalizados.
+
+Cada ambiente puede contener:
+
+- Superficie.
+- Largo y ancho.
+- Altura.
+- Observaciones.
+- Iluminación.
+- Tomacorrientes.
+- Interruptores.
+- Cargas.
+- Sensores.
+- Actuadores.
+- Elementos domóticos.
+
+## Puntos de utilización
+
+Permitir agregar, mover, editar y eliminar:
+
+- Luminarias.
+- Interruptores.
+- Tomas de uso general.
+- Tomas de uso especial.
+- Salidas para equipos.
+- Extractores.
+- Ventiladores.
+- Bombas.
+- Aires acondicionados.
+- Sensores.
+- Otros dispositivos.
+
+Cada elemento debe poder vincularse con su ambiente y circuito correspondiente.
+
+## Circuitos
+
+Permitir crear circuitos y configurar:
+
+- Identificador.
+- Nombre.
+- Tipo de circuito.
+- Tensión.
+- Fases.
+- Potencia prevista.
+- Corriente calculada.
+- Factor de potencia cuando corresponda.
+- Longitud estimada.
+- Tipo de conductor.
+- Sección.
+- Método de instalación.
+- Protección asociada.
+- Observaciones.
+
+Debe ser posible asignar y reasignar cargas a circuitos.
+
+Mostrar los resultados de forma comprensible.
+
+---
+
+# 7. DISEÑADOR GRÁFICO DE TABLEROS ELÉCTRICOS
+
+Este módulo es uno de los más importantes.
+
+Quiero un editor visual interactivo que permita diseñar un tablero eléctrico de manera gráfica.
+
+No quiero una imagen fija de un tablero.
+
+Quiero un espacio de trabajo donde pueda construirlo.
+
+## Gabinete
+
+Permitir seleccionar y configurar:
+
+- Tipo de gabinete.
+- Fabricante.
+- Modelo.
+- Ancho.
+- Alto.
+- Profundidad.
+- Cantidad de filas.
+- Cantidad de módulos por fila.
+- Rieles DIN.
+- Espacios disponibles.
+- Grado de protección IP.
+- Accesorios.
+- Observaciones.
+
+## Componentes
+
+Crear una biblioteca desde la cual se puedan arrastrar componentes al tablero.
+
+Permitir:
+
+- Arrastrar.
+- Soltar.
+- Mover.
+- Reubicar.
+- Girar cuando corresponda.
+- Eliminar.
+- Duplicar.
+- Editar.
+- Seleccionar varios.
+- Alinear.
+- Distribuir.
+- Acercar y alejar.
+- Desplazarse por el tablero.
+- Deshacer.
+- Rehacer.
+- Guardar automáticamente.
+
+El editor debe calcular el espacio ocupado por cada elemento.
+
+Debe impedir o advertir cuando se coloquen componentes fuera de los límites del gabinete o cuando exista una superposición incompatible.
+
+## Representación visual
+
+Mostrar:
+
+- Gabinete.
+- Rieles DIN.
+- Filas.
+- Módulos.
+- Componentes.
+- Identificadores.
+- Etiquetas.
+- Espacios libres.
+- Conexiones.
+- Barras y peines.
+- Borneras.
+
+Los componentes deben tener dimensiones y cantidad de módulos configurables.
+
+## Conexiones
+
+Permitir representar conexiones entre dispositivos.
+
+Diferenciar visualmente:
+
+- Fase.
+- Neutro.
+- Conductor de protección PE.
+- Conductores de mando.
+- Señales.
+- Comunicación.
+- Alimentación de equipos.
+
+Cada conexión debe tener origen, destino, tipo y datos asociados.
+
+La cercanía gráfica entre dos elementos nunca debe interpretarse automáticamente como una conexión eléctrica válida.
+
+---
+
+# 8. CATÁLOGO DE COMPONENTES ELÉCTRICOS
+
+Crear una biblioteca local, ampliable y editable.
+
+Incluir las siguientes familias:
+
+- Interruptores termomagnéticos.
+- Interruptores diferenciales.
+- Protectores de tensión.
+- DPS tipo 1, tipo 2 y tipo 3.
+- Contactores.
+- Relés.
+- Temporizadores.
+- Guardamotores.
+- Transformadores.
+- Fuentes de alimentación.
+- Barras.
+- Peines de conexión.
+- Borneras.
+- Repartidores.
+- Conductores.
+- Cables.
+- Punteras.
+- Terminales.
+- Botineras como término de búsqueda configurable.
+- Canaletas.
+- Rieles DIN.
+- Gabinetes.
+- Prensaestopas.
+- Identificadores.
+- Accesorios de montaje.
+
+Cada ficha debe poder almacenar:
+
+- Categoría.
+- Fabricante.
+- Modelo.
+- Imagen.
+- Descripción.
+- Cantidad de polos.
+- Corriente nominal.
+- Tensión.
+- Curva.
+- Sensibilidad diferencial.
+- Poder de corte.
+- Sección admisible.
+- Dimensiones.
+- Ancho en módulos.
+- Tipo de montaje.
+- Compatibilidades declaradas.
+- Documento técnico.
+- Fuente de información.
+- Fecha de actualización.
+
+No inventes características técnicas de marcas o modelos.
+
+Los componentes genéricos deben estar identificados como genéricos.
+
+Permitir crear componentes personalizados.
+
+---
+
+# 9. CÁLCULOS Y VERIFICACIONES ELÉCTRICAS
+
+Crear un módulo independiente para los cálculos.
+
+Debe incluir:
+
+- Potencia total instalada.
+- Potencia por circuito.
+- Corriente estimada.
+- Distribución de cargas.
+- Cálculos según suministro monofásico o trifásico.
+- Factores de simultaneidad y demanda configurables.
+- Selección preliminar de conductores.
+- Selección preliminar de protecciones.
+- Verificación de caída de tensión cuando se disponga de los datos necesarios.
+- Verificación de ocupación del tablero.
+- Verificación de compatibilidad entre componentes.
+- Verificación de conexiones.
+- Identificación de datos faltantes.
+
+Todos los cálculos deben tener:
+
+1. Datos de entrada.
+2. Fórmula utilizada.
+3. Unidades.
+4. Resultado.
+5. Supuestos.
+6. Limitaciones.
+7. Fuente técnica o normativa cuando corresponda.
+
+No presentes un cálculo como definitivo si faltan datos esenciales.
+
+No inventes tablas de capacidad de corriente ni valores normativos.
+
+Las tablas y reglas deben tener una fuente identificable y validación técnica.
+
+---
+
+# 10. NORMATIVA ARGENTINA Y SEGURIDAD
+
+Tomar como referencia la familia AEA 90364, las partes particulares aplicables, las normas IRAM/IEC y las exigencias de la distribuidora y jurisdicción correspondiente.
+
+Incluir configuración de:
+
+- Provincia.
+- Localidad.
+- Distribuidora.
+- Autoridad competente.
+- Normativa utilizada.
+- Edición.
+- Fecha de revisión.
+
+No asumas que una regla es válida para todas las provincias.
+
+No afirmes que un proyecto cumple la normativa si no existe una regla verificable, una fuente identificada y datos suficientes.
+
+Cada verificación debe utilizar uno de estos estados:
+
+- Conforme.
+- No conforme.
+- Advertencia.
+- No verificado.
+- No aplica.
+
+Cada regla debe registrar:
+
+- Identificador.
+- Descripción.
+- Condiciones.
+- Datos requeridos.
+- Resultado.
+- Fuente.
+- Edición.
+- Cláusula.
+- Jurisdicción.
+- Fecha de revisión.
+- Responsable de validación.
+
+Si no existe una fuente confirmada, mostrar “No verificado”.
+
+No inventar cláusulas ni reproducir textos protegidos de normas.
+
+La aplicación es una herramienta de asistencia y documentación. No reemplaza al profesional habilitado, las mediciones, la inspección ni la certificación.
+
+---
+
+# 11. MÓDULO DE DOMÓTICA RESIDENCIAL
+
+Desarrollar un módulo integral de automatización residencial.
+
+Debe contemplar simultáneamente domótica cableada e inalámbrica.
+
+## Domótica cableada
+
+Incluir modelos para:
+
+- KNX.
+- RS-485.
+- Modbus RTU.
+- Modbus TCP.
+- Ethernet.
+- DALI.
+- Entradas digitales.
+- Salidas digitales.
+- Entradas analógicas.
+- Salidas analógicas.
+- Buses.
+- Fuentes.
+- Controladores.
+- Actuadores.
+- Pasarelas.
+
+## Domótica inalámbrica
+
+Incluir:
+
+- Wi-Fi.
+- Zigbee.
+- Z-Wave.
+- Matter.
+- Thread.
+- Bluetooth LE.
+
+Matter debe modelarse correctamente como estándar interoperable que puede utilizar Wi-Fi/Ethernet o Thread, no como una radio independiente.
+
+## Dispositivos
+
+Crear catálogo para:
+
+- Sensores de movimiento.
+- Sensores de presencia.
+- Sensores de apertura.
+- Sensores de temperatura.
+- Sensores de humedad.
+- Sensores de luminosidad.
+- Detectores de humo.
+- Detectores de gas.
+- Sensores de inundación.
+- Relés inteligentes.
+- Actuadores DIN.
+- Interruptores inteligentes.
+- Dimmers.
+- Iluminación RGB/RGBW.
+- Persianas.
+- Cortinas.
+- Portones.
+- Bombas.
+- Válvulas.
+- Extractores.
+- Medidores de energía.
+- Controladores.
+- Gateways.
+- Coordinadores.
+
+Cada dispositivo debe tener ficha técnica, alimentación, protocolo, fabricante, modelo, entradas, salidas, capacidades, compatibilidad y observaciones.
+
+No supongas compatibilidad solo porque dos dispositivos utilizan el mismo protocolo o pertenecen a la misma marca.
+
+## Diseño de topología
+
+Permitir representar:
+
+- Alimentación.
+- Red IP.
+- Bus de comunicación.
+- Dispositivos.
+- Controladores.
+- Gateways.
+- Sensores.
+- Actuadores.
+- Enlaces y dependencias.
+
+Separar visualmente potencia, señales y comunicaciones.
+
+## Editor de automatizaciones
+
+Crear un editor visual basado en:
+
+DISPARADOR → CONDICIONES → ACCIONES → TEMPORIZADORES Y EXCEPCIONES.
+
+Ejemplos:
+
+- Si detecta movimiento durante la noche, encender una luz.
+- Si se detecta una fuga de agua, activar una alarma y ordenar el cierre de una válvula compatible.
+- Si la luminosidad es insuficiente, encender iluminación.
+- Si se supera un límite de consumo configurado, generar una notificación.
+- Si se abre una puerta, activar una escena de iluminación.
+
+Permitir crear, editar, duplicar, activar, desactivar y eliminar automatizaciones.
+
+Implementar una simulación local de las automatizaciones para comprobar su lógica.
+
+La primera versión debe permitir diseñar, documentar y simular. No debe afirmar que controla dispositivos físicos reales.
+
+Preparar una arquitectura desacoplada para futuras integraciones con Home Assistant, KNX, Modbus, Zigbee, Matter y APIs de fabricantes.
+
+Las funciones críticas deben contemplar estado seguro, control manual y comportamiento ante pérdida de energía, red o controlador. No deben depender exclusivamente de Internet.
+
+---
+
+# 12. GENERACIÓN DE DOCUMENTOS PDF
+
+Crear un generador de PDF profesional.
+
+Debe generar informes multipágina con diseño limpio, ordenado y legible.
+
+Incluir:
+
+- Portada.
+- Datos del proyecto.
+- Datos del cliente.
+- Ubicación.
+- Descripción general.
+- Ambientes.
+- Plano o representación disponible.
+- Puntos de utilización.
+- Tabla de circuitos.
+- Cargas.
+- Cálculos.
+- Tablero frontal.
+- Esquema unifilar.
+- Conexiones.
+- Protecciones.
+- Conductores.
+- Listado de materiales.
+- Catálogo de componentes utilizados.
+- Diseño domótico.
+- Topología.
+- Automatizaciones.
+- Verificaciones.
+- Advertencias.
+- Datos no verificados.
+- Observaciones.
+- Fecha y versión del documento.
+
+El PDF debe generarse desde los datos reales del proyecto, no desde contenido de ejemplo.
+
+Permitir:
+
+- Vista previa.
+- Selección de secciones.
+- Generación.
+- Guardado.
+- Compartir.
+- Exportar.
+- Volver a generar tras modificaciones.
+
+Incluir siempre una leyenda visible:
+
+“Documento de diseño y asistencia técnica. Requiere revisión profesional. No constituye certificación de una instalación eléctrica ni declaración automática de conformidad normativa”.
+
+---
+
+# 13. CONFIGURACIÓN, MODO OSCURO Y MODO CLARO
+
+Implementar una pantalla de configuración completa.
+
+Debe permitir:
+
+- Seleccionar modo claro.
+- Seleccionar modo oscuro.
+- Seleccionar modo automático según el sistema.
+- Cambiar idioma si se incorpora soporte futuro.
+- Configurar unidades.
+- Configurar provincia y localidad.
+- Configurar datos del usuario.
+- Configurar preferencias de visualización.
+- Administrar copias de seguridad.
+- Consultar versión y build.
+- Consultar información de la aplicación.
+
+La preferencia de tema debe guardarse y mantenerse al reiniciar la aplicación.
+
+El modo oscuro debe estar diseñado de verdad: no basta con invertir colores. Debe tener fondos, tarjetas, textos, iconos, bordes y estados adaptados.
+
+---
+
+# 14. PANTALLA COMPLETA Y EXPERIENCIA ANDROID
+
+La aplicación debe funcionar en pantalla completa, ocultando las barras del sistema mediante el modo inmersivo de Android.
+
+Requisitos:
+
+- Ocultar barra de estado.
+- Ocultar barra de navegación cuando el sistema lo permita.
+- Mantener navegación táctil correcta.
+- Permitir recuperar temporalmente los controles del sistema cuando Android lo requiera.
+- Evitar que el contenido quede cortado por cámaras, bordes o zonas seguras.
+- Adaptarse a diferentes tamaños y resoluciones.
+- No bloquear funciones esenciales del sistema.
+- Mantener una experiencia fluida en teléfonos de recursos limitados.
+
+La pantalla completa no debe impedir el uso de gestos del sistema ni provocar bloqueos de navegación.
+
+---
+
+# 15. SPLASH SCREEN Y ANIMACIONES
+
+Crear una pantalla de inicio profesional.
+
+Debe incluir:
+
+- Logotipo.
+- Nombre de la aplicación.
+- Animación breve y elegante.
+- Fondo coherente con el tema seleccionado.
+- Transición suave al dashboard.
+
+Agregar animaciones funcionales y moderadas en:
+
+- Navegación.
+- Apertura de paneles.
+- Selección de componentes.
+- Movimiento de elementos del tablero.
+- Confirmaciones.
+- Carga de proyectos.
+- Cambios de tema.
+
+No sacrifiques rendimiento por efectos visuales.
+
+---
+
+# 16. ABOUT / ACERCA DE
+
+Crear una pantalla About profesional.
+
+Debe incluir:
+
+**Nombre de la aplicación:** Diseñador Eléctrico y Domótico.
+
+**Desarrollado por:** Matías Pacheco.
+
+**Créditos:** Proyecto creado por el usuario con asistencia de ChatGPT y Google AI Studio.
+
+**Tecnologías utilizadas:**
+- Flutter.
+- Dart.
+- SQLite.
+- Material 3.
+- Android SDK.
+- Google AI Studio.
+
+Mostrar también:
+
+- Número de versión.
+- Número de build.
+- Fecha de compilación.
+- Descripción de la aplicación.
+- Información de licencias de terceros.
+- Aviso de seguridad.
+- Información sobre el alcance de los cálculos y verificaciones.
+
+La versión y el build deben obtenerse de la configuración real del proyecto, no escribirse manualmente en un texto fijo.
+
+Permitir consultar esta pantalla desde Configuración.
+
+Los datos del desarrollador deben poder editarse desde la configuración si el usuario desea modificarlos.
+
+---
+
+# 17. BASE DE DATOS Y COPIAS DE SEGURIDAD
+
+Implementar una base SQLite real.
+
+Diseñar tablas y relaciones para:
+
+- Proyectos.
+- Ambientes.
+- Puntos de utilización.
+- Circuitos.
+- Cargas.
+- Tableros.
+- Gabinetes.
+- Componentes.
+- Conexiones.
+- Conductores.
+- Protecciones.
+- Dispositivos domóticos.
+- Protocolos.
+- Automatizaciones.
+- Reglas de validación.
+- Documentos.
+- Preferencias.
+- Historial de modificaciones.
+
+Implementar migraciones de base de datos.
+
+Permitir crear copias de seguridad de proyectos y restaurarlas.
+
+La eliminación de información importante debe solicitar confirmación.
+
+No perder datos al cerrar la aplicación, cambiar de pantalla o reiniciar el teléfono.
+
+---
+
+# 18. USABILIDAD PARA PRINCIPIANTES Y MODO TÉCNICO
+
+Incluir dos niveles de experiencia:
+
+**Modo guiado:**
+- Explicaciones sencillas.
+- Ayuda contextual.
+- Descripciones de componentes.
+- Ejemplos ficticios.
+- Mensajes que expliquen qué falta.
+- Pasos sugeridos para completar un proyecto.
+
+**Modo técnico:**
+- Parámetros completos.
+- Datos detallados.
+- Fichas técnicas.
+- Cálculos.
+- Conexiones.
+- Referencias normativas.
+- Configuraciones avanzadas.
+
+El usuario debe poder cambiar entre ambos modos sin perder información.
+
+---
+
+# 19. REGLAS OBLIGATORIAS DE CALIDAD
+
+Estas reglas son innegociables:
+
+1. No crear botones decorativos.
+2. No simular persistencia: utilizar SQLite.
+3. No utilizar datos ficticios como si fueran datos reales.
+4. Identificar claramente cualquier dato de demostración.
+5. No inventar normas ni características técnicas.
+6. No afirmar cumplimiento normativo sin verificación.
+7. No presentar cálculos preliminares como dimensionamiento definitivo.
+8. No crear pantallas vacías como si los módulos estuvieran terminados.
+9. No ocultar errores.
+10. No eliminar funcionalidades acordadas.
+11. No mezclar diferentes arquitecturas sin justificación.
+12. Mantener el código modular y reutilizable.
+13. Implementar estados de carga, vacío, error y éxito.
+14. Validar los datos ingresados.
+15. Implementar confirmaciones para operaciones destructivas.
+16. Probar las funciones principales.
+17. Mantener compatibilidad entre módulos.
+18. Asegurar que los documentos PDF reflejen los datos guardados.
+19. Mantener la aplicación operativa sin Internet en las funciones principales.
+20. No declarar terminado un módulo hasta que sus funciones estén implementadas y probadas.
+
+---
+
+# 20. PLAN DE DESARROLLO POR ETAPAS
+
+No intentes construir todo en una única respuesta ni generes una aplicación superficial para aparentar que está terminada.
+
+Trabaja por etapas:
+
+**ETAPA 0 — Arquitectura y preparación**
+- Confirmar Flutter y Dart.
+- Definir estructura del proyecto.
+- Definir dependencias.
+- Definir navegación.
+- Definir base de datos.
+- Establecer identidad visual.
+- Preparar modo claro y oscuro.
+- Preparar pantalla completa.
+- Preparar splash screen.
+- Preparar About.
+
+**ETAPA 1 — Base funcional**
+- Dashboard.
+- Proyectos.
+- SQLite.
+- Crear, editar, eliminar y duplicar.
+- Guardado automático.
+- Configuración.
+- Copias de seguridad iniciales.
+
+**ETAPA 2 — Catálogo eléctrico**
+- Componentes.
+- Fichas técnicas.
+- Búsqueda.
+- Filtros.
+- Edición.
+- Componentes personalizados.
+
+**ETAPA 3 — Diseñador de tableros**
+- Gabinetes.
+- Rieles DIN.
+- Filas y módulos.
+- Arrastrar y soltar.
+- Edición gráfica.
+- Conexiones.
+- Guardado.
+
+**ETAPA 4 — Instalación eléctrica y cálculos**
+- Ambientes.
+- Puntos de utilización.
+- Circuitos.
+- Cargas.
+- Conductores.
+- Protecciones.
+- Cálculos.
+- Validaciones.
+
+**ETAPA 5 — Domótica**
+- Dispositivos.
+- Protocolos.
+- Topologías.
+- Automatizaciones.
+- Simulación.
+- Validaciones de compatibilidad.
+
+**ETAPA 6 — Documentación**
+- Esquemas.
+- Tablas.
+- Materiales.
+- PDF profesional.
+- Vista previa.
+- Exportación y compartir.
+
+**ETAPA 7 — Pruebas y preparación de APK**
+- Pruebas funcionales.
+- Pruebas de persistencia.
+- Pruebas de cálculos.
+- Pruebas de exportación.
+- Pruebas de navegación.
+- Pruebas de tema.
+- Pruebas en Android.
+- Corrección de errores.
+- Preparación de APK instalable.
+
+No avances automáticamente a una etapa posterior si la anterior no compila y no funciona correctamente.
+
+---
+
+# 21. CRITERIOS PARA ACEPTAR CADA ETAPA
+
+Al terminar cada etapa debes entregar:
+
+1. Resumen de lo implementado.
+2. Archivos creados y modificados.
+3. Código completo.
+4. Dependencias utilizadas.
+5. Instrucciones para ejecutar.
+6. Pruebas realizadas.
+7. Errores encontrados y corregidos.
+8. Limitaciones pendientes.
+9. Confirmación de qué funciones son reales y cuáles todavía no están implementadas.
+
+No digas que algo funciona si no lo has implementado y probado.
+
+Si el entorno de Google AI Studio no puede compilar o generar directamente el APK, debes entregar un proyecto Flutter completo y compilable, con instrucciones exactas para generar el APK desde Android Studio o Flutter CLI. No simules una compilación exitosa.
+
+---
+
+# 22. PRIMERA TAREA QUE DEBES REALIZAR AHORA
+
+Antes de generar código, analiza el PDF del Documento Maestro y la imagen conceptual adjunta.
+
+Después:
+
+1. Confirma que comprendes el alcance completo.
+2. Resume la arquitectura propuesta.
+3. Presenta la estructura de carpetas.
+4. Enumera las dependencias necesarias.
+5. Define el modelo inicial de SQLite.
+6. Explica cómo implementarás el editor gráfico del tablero.
+7. Explica cómo separarás los cálculos eléctricos de la interfaz.
+8. Explica cómo implementarás el módulo de domótica.
+9. Explica cómo generarás los PDF.
+10. Identifica cualquier decisión técnica pendiente.
+
+Luego comienza exclusivamente con la ETAPA 0 y la ETAPA 1.
+
+No desarrolles módulos posteriores todavía.
+
+Espera mi aprobación antes de avanzar a la siguiente etapa.
+
+**OBJETIVO FINAL:** entregar una aplicación Android profesional, estable, interactiva, visualmente atractiva, fácil de usar, con modo oscuro y claro, pantalla completa, almacenamiento local, diseño eléctrico, tableros interactivos, domótica, verificaciones y documentación PDF. Debe ser una herramienta real y funcional, no una simple presentación visual.
