@@ -14,6 +14,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * - v1 -> v2 (Etapa 2–3): catalog_components, boards, board_placements, board_connections
  * - v2 -> v3 (Etapa 4–6): rooms, circuits, electrical_points, automation_devices, automation_rules, documents
  * - v3 -> v4 (Editor visual Pro): terminals_json on board_placements; from_terminal_id, to_terminal_id, circuit_code on board_connections
+ * - v4 -> v5 (Integración Maestro): conduits, board_circuit_links; room_id/aislación/conductores/temp on circuits; zone_id/circuit_id/terminal_capacity on board_placements; extended conductor metadata on board_connections
+ * - v5 -> v6 (Salida de circuito y canalización visual): output_placement_id on board_circuit_links; route_segments_json, linked_point_ids_csv, exit_placement_id on conduits
  */
 @Database(
     entities = [
@@ -29,9 +31,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ElectricalPointEntity::class,
         AutomationDeviceEntity::class,
         AutomationRuleEntity::class,
-        DocumentEntity::class
+        DocumentEntity::class,
+        ConduitEntity::class,
+        BoardCircuitLinkEntity::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 abstract class ElectroHomeDatabase : RoomDatabase() {
@@ -42,6 +46,8 @@ abstract class ElectroHomeDatabase : RoomDatabase() {
     abstract fun electricalDao(): ElectricalDao
     abstract fun automationDao(): AutomationDao
     abstract fun documentDao(): DocumentDao
+    abstract fun conduitDao(): ConduitDao
+    abstract fun boardCircuitLinkDao(): BoardCircuitLinkDao
 
     companion object {
         const val DATABASE_NAME = "electrohome_local.db"
@@ -210,7 +216,74 @@ abstract class ElectroHomeDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `circuits` ADD COLUMN `room_id` TEXT")
+                db.execSQL("ALTER TABLE `circuits` ADD COLUMN `insulation_type` TEXT NOT NULL DEFAULT 'PVC IRAM NM 247-3 (a confirmar)'")
+                db.execSQL("ALTER TABLE `circuits` ADD COLUMN `conductor_count` INTEGER NOT NULL DEFAULT 3")
+                db.execSQL("ALTER TABLE `circuits` ADD COLUMN `ambient_temp_c` REAL NOT NULL DEFAULT 40.0")
+
+                db.execSQL("ALTER TABLE `board_placements` ADD COLUMN `zone_id` TEXT NOT NULL DEFAULT 'PROTECCIONES_CIRCUITO'")
+                db.execSQL("ALTER TABLE `board_placements` ADD COLUMN `circuit_id` TEXT")
+                db.execSQL("ALTER TABLE `board_placements` ADD COLUMN `terminal_capacity` INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `circuit_id` TEXT")
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `insulation_type` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `conductor_material` TEXT NOT NULL DEFAULT 'Cobre'")
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `conductor_count` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `length_m` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `ambient_temp_c` REAL NOT NULL DEFAULT 40.0")
+                db.execSQL("ALTER TABLE `board_connections` ADD COLUMN `install_method` TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `conduits` (
+                        `id` TEXT NOT NULL, `project_id` TEXT NOT NULL, `circuit_id` TEXT,
+                        `conduit_type` TEXT NOT NULL, `name` TEXT NOT NULL, `material` TEXT NOT NULL,
+                        `diameter_or_size` TEXT NOT NULL, `inner_area_mm2` REAL NOT NULL,
+                        `length_m` REAL NOT NULL, `conductor_count` INTEGER NOT NULL,
+                        `conductor_outer_area_mm2` REAL NOT NULL, `fill_percent` REAL,
+                        `origin_room_id` TEXT, `dest_room_id` TEXT, `bends_count` INTEGER NOT NULL,
+                        `branches_note` TEXT NOT NULL, `route_notes` TEXT NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`project_id`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_conduits_project_id` ON `conduits` (`project_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_conduits_circuit_id` ON `conduits` (`circuit_id`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `board_circuit_links` (
+                        `id` TEXT NOT NULL, `board_id` TEXT NOT NULL, `circuit_id` TEXT NOT NULL,
+                        `protection_placement_id` TEXT, `neutral_placement_id` TEXT,
+                        `pe_placement_id` TEXT, `output_conduit_id` TEXT,
+                        `output_terminal_label` TEXT NOT NULL, `phase_section_mm2` TEXT NOT NULL,
+                        `neutral_section_mm2` TEXT NOT NULL, `pe_section_mm2` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`board_id`) REFERENCES `boards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`circuit_id`) REFERENCES `circuits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_board_circuit_links_board_id_circuit_id` ON `board_circuit_links` (`board_id`, `circuit_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_board_circuit_links_board_id` ON `board_circuit_links` (`board_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_board_circuit_links_circuit_id` ON `board_circuit_links` (`circuit_id`)")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `board_circuit_links` ADD COLUMN `output_placement_id` TEXT")
+                db.execSQL("ALTER TABLE `conduits` ADD COLUMN `route_segments_json` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `conduits` ADD COLUMN `linked_point_ids_csv` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `conduits` ADD COLUMN `exit_placement_id` TEXT")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         @Volatile
         private var INSTANCE: ElectroHomeDatabase? = null

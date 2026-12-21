@@ -151,7 +151,9 @@ class ProjectRepository(
         electricalPoints: List<com.example.data.local.ElectricalPointEntity> = emptyList(),
         automationDevices: List<com.example.data.local.AutomationDeviceEntity> = emptyList(),
         automationRules: List<com.example.data.local.AutomationRuleEntity> = emptyList(),
-        documents: List<com.example.data.local.DocumentEntity> = emptyList()
+        documents: List<com.example.data.local.DocumentEntity> = emptyList(),
+        conduits: List<com.example.data.local.ConduitEntity> = emptyList(),
+        boardCircuitLinks: List<com.example.data.local.BoardCircuitLinkEntity> = emptyList()
     ): String {
         val projects = projectDao.getAllOnce()
         val history = projectDao.getAllHistoryOnce()
@@ -168,7 +170,9 @@ class ProjectRepository(
             electricalPoints = electricalPoints,
             automationDevices = automationDevices,
             automationRules = automationRules,
-            documents = documents
+            documents = documents,
+            conduits = conduits,
+            boardCircuitLinks = boardCircuitLinks
         )
     }
 
@@ -182,7 +186,9 @@ class ProjectRepository(
         electricalPoints: List<com.example.data.local.ElectricalPointEntity> = emptyList(),
         automationDevices: List<com.example.data.local.AutomationDeviceEntity> = emptyList(),
         automationRules: List<com.example.data.local.AutomationRuleEntity> = emptyList(),
-        documents: List<com.example.data.local.DocumentEntity> = emptyList()
+        documents: List<com.example.data.local.DocumentEntity> = emptyList(),
+        conduits: List<com.example.data.local.ConduitEntity> = emptyList(),
+        boardCircuitLinks: List<com.example.data.local.BoardCircuitLinkEntity> = emptyList()
     ): String? {
         val project = projectDao.getByIdOnce(projectId) ?: return null
         val history = projectDao.getAllHistoryOnce().filter { it.projectId == projectId }
@@ -202,7 +208,9 @@ class ProjectRepository(
             electricalPoints = electricalPoints.filter { it.projectId == projectId },
             automationDevices = automationDevices.filter { it.projectId == projectId },
             automationRules = automationRules.filter { it.projectId == projectId },
-            documents = documents.filter { it.projectId == projectId }
+            documents = documents.filter { it.projectId == projectId },
+            conduits = conduits.filter { it.projectId == projectId },
+            boardCircuitLinks = boardCircuitLinks.filter { it.boardId in boardIds }
         )
     }
 

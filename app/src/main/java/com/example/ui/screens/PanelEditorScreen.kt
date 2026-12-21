@@ -77,20 +77,32 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.BoardCircuitLinkEntity
 import com.example.data.local.BoardConnectionEntity
 import com.example.data.local.BoardEntity
 import com.example.data.local.BoardPlacementEntity
 import com.example.data.local.CatalogComponentEntity
+import com.example.data.local.CircuitEntity
+import com.example.data.local.ConduitEntity
+import com.example.domain.model.EarthingScheme
+import com.example.domain.model.PanelCircuitRow
 import com.example.domain.model.TerminalAnchor
 import com.example.domain.model.TerminalAnchorDefaults
 import com.example.domain.model.TerminalDirection
 import com.example.domain.model.WireType
+import com.example.engineering.ValidationRuleStatus
 import com.example.ui.components.TechnicalComponentIllustration
 import com.example.ui.theme.AutomationTurquoise
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ElectroHomeThemeExtras
 import com.example.ui.viewmodel.PanelUiState
 import java.util.Locale
+
+private enum class PanelViewMode(val label: String) {
+    TABLERO("Tablero"),
+    INSTALACION("Instalación"),
+    UNIFILAR("Unifilar")
+}
 
 @Composable
 fun PanelEditorScreen(
@@ -104,7 +116,7 @@ fun PanelEditorScreen(
     onMovePlacement: (String, Int, Int) -> Unit,
     onRotateSelected: () -> Unit,
     onDuplicateSelected: () -> Unit,
-    onUpdatePlacementDetails: (String, String, String) -> Unit,
+    onUpdatePlacementDetails: (String, String, String, String?, Int?) -> Unit,
     onDeleteSelected: () -> Unit,
     onAlignRowLeft: () -> Unit,
     onDistributeRow: () -> Unit,
@@ -119,7 +131,14 @@ fun PanelEditorScreen(
         label: String,
         fromTerminalId: String,
         toTerminalId: String,
-        circuitCode: String
+        circuitCode: String,
+        circuitId: String?,
+        insulationType: String,
+        conductorMaterial: String,
+        conductorCount: Int,
+        lengthM: Double,
+        ambientTempC: Double,
+        installMethod: String
     ) -> Unit,
     onUpdateConnection: (BoardConnectionEntity) -> Unit,
     onDeleteConnection: (String) -> Unit,
@@ -128,6 +147,12 @@ fun PanelEditorScreen(
     onResetTerminalAnchor: (placementId: String, terminalId: String) -> Unit,
     onResetAllTerminalAnchors: (placementId: String) -> Unit,
     onNotifyTerminalsSaved: (label: String) -> Unit,
+    onIncorporateCircuit: (CircuitEntity) -> Unit = {},
+    onUpdateCircuitLink: (BoardCircuitLinkEntity) -> Unit = {},
+    onRemoveCircuitLink: (String) -> Unit = {},
+    onSaveConduit: (ConduitEntity) -> Unit = {},
+    onDeleteConduit: (String) -> Unit = {},
+    onSetEarthingScheme: (EarthingScheme) -> Unit = {},
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     modifier: Modifier = Modifier
@@ -145,6 +170,16 @@ fun PanelEditorScreen(
     var showDeletePlacementConfirm by remember { mutableStateOf(false) }
     var pendingConnectionPair by remember { mutableStateOf<Pair<BoardPlacementEntity, BoardPlacementEntity>?>(null) }
     var editingConnection by remember { mutableStateOf<BoardConnectionEntity?>(null) }
+    var viewMode by remember { mutableStateOf(PanelViewMode.TABLERO) }
+    var showProjectCircuits by remember { mutableStateOf(false) }
+    var editingCircuitLinkRow by remember { mutableStateOf<PanelCircuitRow?>(null) }
+    var showConduitEditor by remember { mutableStateOf(false) }
+    var editingConduit by remember { mutableStateOf<ConduitEntity?>(null) }
+    var conduitDefaultCircuitId by remember { mutableStateOf<String?>(null) }
+    var conduitDefaultExitId by remember { mutableStateOf<String?>(null) }
+    var conduitDefaultDestRoomId by remember { mutableStateOf<String?>(null) }
+    var highlightedCircuitId by remember { mutableStateOf<String?>(null) }
+    var showIntegrationValidation by remember { mutableStateOf(false) }
 
     var moveModeActive by remember { mutableStateOf(true) }
     var terminalEditMode by remember { mutableStateOf(false) }
@@ -364,6 +399,82 @@ fun PanelEditorScreen(
                 }
             }
         } else {
+            // Unified 3-View Switcher (Tablero / Instalación / Unifilar) + Circuitos & Validaciones shortcuts
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(PanelViewMode.entries) { mode ->
+                        FilterChip(
+                            selected = viewMode == mode,
+                            onClick = { viewMode = mode },
+                            label = { Text(mode.label, maxLines = 1) },
+                            modifier = Modifier.testTag("panel_view_${mode.name.lowercase()}")
+                        )
+                    }
+                    item {
+                        val pendingCount = state.circuitRows.count { !it.isIncorporated }
+                        FilterChip(
+                            selected = false,
+                            onClick = { showProjectCircuits = true },
+                            label = {
+                                Text(
+                                    if (pendingCount > 0) "Circuitos (${state.circuitRows.size} · $pendingCount pend.)"
+                                    else "Circuitos (${state.circuitRows.size})",
+                                    maxLines = 1
+                                )
+                            },
+                            modifier = Modifier.testTag("panel_project_circuits_button")
+                        )
+                    }
+                    item {
+                        val blockedCount = state.integrationRules.count { it.status == ValidationRuleStatus.NO_CONFORME }
+                        FilterChip(
+                            selected = blockedCount > 0,
+                            onClick = { showIntegrationValidation = true },
+                            label = {
+                                Text(
+                                    if (blockedCount > 0) "Validaciones ($blockedCount err.)" else "Validaciones",
+                                    maxLines = 1
+                                )
+                            },
+                            modifier = Modifier.testTag("panel_validation_button")
+                        )
+                    }
+                }
+            }
+
+            if (viewMode == PanelViewMode.INSTALACION) {
+                InstallationOverviewPanel(
+                    board = activeBoard,
+                    circuitRows = state.circuitRows,
+                    conduits = state.activeProjectConduits,
+                    rooms = state.activeProjectRooms,
+                    points = state.activeProjectPoints,
+                    onAddConduit = {
+                        editingConduit = null
+                        showConduitEditor = true
+                    },
+                    onEditConduit = { c ->
+                        editingConduit = c
+                        showConduitEditor = true
+                    },
+                    onDeleteConduit = onDeleteConduit,
+                    onOpenCircuits = { showProjectCircuits = true },
+                    modifier = Modifier.weight(1f)
+                )
+            } else if (viewMode == PanelViewMode.UNIFILAR) {
+                UnifilarDiagramCanvas(
+                    board = activeBoard,
+                    placements = state.placements,
+                    circuitRows = state.circuitRows,
+                    earthingScheme = state.earthingScheme,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
             // Contextual Mode / Validation Banner
             if (validation != null) {
                 val bgColor = when {
@@ -463,12 +574,28 @@ fun PanelEditorScreen(
                     onEmptyTap = {
                         if (connectModeActive) onStartConnect(null)
                         else if (terminalEditMode) terminalEditMode = false
-                        else onSelectPlacement(null, false)
+                        else {
+                            highlightedCircuitId = null
+                            onSelectPlacement(null, false)
+                        }
                     },
                     onPlacementDragMove = { id, row, mod -> onMovePlacement(id, row, mod) },
                     onTerminalDragCommit = { placeId, termId, nx, ny ->
                         selectedTerminalId = termId
                         onUpdateTerminalAnchor(placeId, termId, nx, ny)
+                    },
+                    circuitRows = state.circuitRows,
+                    conduits = state.activeProjectConduits,
+                    rooms = state.activeProjectRooms,
+                    highlightedCircuitId = highlightedCircuitId,
+                    onExternalConduitTap = { exitPlacement, existingConduit ->
+                        editingConduit = existingConduit
+                        conduitDefaultCircuitId = exitPlacement.circuitId
+                        conduitDefaultExitId = exitPlacement.id
+                        conduitDefaultDestRoomId = state.circuitRows
+                            .firstOrNull { it.outputPlacement?.id == exitPlacement.id }
+                            ?.circuit?.roomId
+                        showConduitEditor = true
                     }
                 )
 
@@ -581,6 +708,83 @@ fun PanelEditorScreen(
                             }
                             IconButton(onClick = onDuplicateSelected) {
                                 Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicar", modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        // Dedicated interactive properties strip when a SALIDA_CIRCUITO placement is selected
+                        if (selected.family == "SALIDA_CIRCUITO" && !terminalEditMode) {
+                            val outRow = state.circuitRows.firstOrNull {
+                                it.outputPlacement?.id == selected.id || it.circuit.id == selected.circuitId
+                            }
+                            if (outRow != null) {
+                                Surface(
+                                    color = extra.automationBg.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "${outRow.circuit.code} — ${outRow.circuit.name} (${outRow.circuit.circuitType})",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Amb.: ${outRow.roomNames.joinToString(", ").ifBlank { "Sin asignar" }} · " +
+                                                "L:${if (outRow.hasLConnection) "OK" else "pend."} · " +
+                                                "N:${if (outRow.hasNConnection) "OK" else "pend."} · " +
+                                                "PE:${if (outRow.hasPeConnection) "OK" else "pend."}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "Puntos: ${
+                                                if (outRow.linkedPoints.isEmpty()) "0"
+                                                else outRow.linkedPoints.joinToString(", ") { it.name }
+                                            } · Cañ.: ${outRow.outputConduit?.name ?: "Sin canalización"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    highlightedCircuitId = if (highlightedCircuitId == outRow.circuit.id) null else outRow.circuit.id
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    if (highlightedCircuitId == outRow.circuit.id) "Quitar ruta" else "Ver ruta",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    editingConduit = outRow.outputConduit
+                                                    conduitDefaultCircuitId = outRow.circuit.id
+                                                    conduitDefaultExitId = selected.id
+                                                    conduitDefaultDestRoomId = outRow.circuit.roomId
+                                                    showConduitEditor = true
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("Canalización", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { editingCircuitLinkRow = outRow },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("Configurar", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -754,6 +958,7 @@ fun PanelEditorScreen(
                     )
                 }
             }
+            } // end Tablero viewMode
         }
     }
 
@@ -812,9 +1017,10 @@ fun PanelEditorScreen(
             from = from,
             to = to,
             circuits = state.activeProjectCircuits,
+            earthingScheme = state.earthingScheme,
             onDismiss = { pendingConnectionPair = null },
-            onConfirm = { wire, section, tf, tt, lbl, fromTermId, toTermId, circuitCode ->
-                onAddConnection(from.id, to.id, wire, section, tf, tt, lbl, fromTermId, toTermId, circuitCode)
+            onConfirm = { wire, section, tf, tt, lbl, fromTermId, toTermId, circuitCode, circuitId, insul, mat, count, len, temp, method ->
+                onAddConnection(from.id, to.id, wire, section, tf, tt, lbl, fromTermId, toTermId, circuitCode, circuitId, insul, mat, count, len, temp, method)
                 pendingConnectionPair = null
             }
         )
@@ -830,6 +1036,7 @@ fun PanelEditorScreen(
                 from = from,
                 to = to,
                 circuits = state.activeProjectCircuits,
+                earthingScheme = state.earthingScheme,
                 onDismiss = { editingConnection = null },
                 onDelete = {
                     onDeleteConnection(conn.id)
@@ -863,10 +1070,76 @@ fun PanelEditorScreen(
         EditPlacementDialog(
             placement = target,
             onDismiss = { showEditPlacement = null },
-            onSave = { label, notes ->
-                onUpdatePlacementDetails(target.id, label, notes)
+            onSave = { label, notes, zoneId, capacity ->
+                onUpdatePlacementDetails(target.id, label, notes, zoneId, capacity)
                 showEditPlacement = null
             }
+        )
+    }
+
+    if (showProjectCircuits) {
+        ProjectCircuitsDialog(
+            circuitRows = state.circuitRows,
+            onIncorporate = onIncorporateCircuit,
+            onEditLink = { row ->
+                showProjectCircuits = false
+                editingCircuitLinkRow = row
+            },
+            onFocusOutput = { row ->
+                showProjectCircuits = false
+                highlightedCircuitId = row.circuit.id
+                row.outputPlacement?.id?.let { onSelectPlacement(it, false) }
+            },
+            onRemoveLink = onRemoveCircuitLink,
+            onDismiss = { showProjectCircuits = false }
+        )
+    }
+
+    if (editingCircuitLinkRow != null) {
+        CircuitOutputLinkDialog(
+            row = editingCircuitLinkRow!!,
+            placements = state.placements,
+            conduits = state.activeProjectConduits,
+            onSave = { updated ->
+                onUpdateCircuitLink(updated)
+                editingCircuitLinkRow = null
+            },
+            onDismiss = { editingCircuitLinkRow = null }
+        )
+    }
+
+    if (showConduitEditor && activeBoard != null) {
+        ConduitEditorDialog(
+            projectId = activeBoard.projectId,
+            existing = editingConduit,
+            circuits = state.activeProjectCircuits,
+            rooms = state.activeProjectRooms,
+            points = state.activeProjectPoints,
+            defaultCircuitId = conduitDefaultCircuitId,
+            defaultExitPlacementId = conduitDefaultExitId,
+            defaultDestRoomId = conduitDefaultDestRoomId,
+            onSave = { conduit ->
+                onSaveConduit(conduit)
+                showConduitEditor = false
+                conduitDefaultCircuitId = null
+                conduitDefaultExitId = null
+                conduitDefaultDestRoomId = null
+            },
+            onDismiss = {
+                showConduitEditor = false
+                conduitDefaultCircuitId = null
+                conduitDefaultExitId = null
+                conduitDefaultDestRoomId = null
+            }
+        )
+    }
+
+    if (showIntegrationValidation) {
+        PanelValidationSummaryDialog(
+            rules = state.integrationRules,
+            earthingScheme = state.earthingScheme,
+            onEarthingSchemeChange = onSetEarthingScheme,
+            onDismiss = { showIntegrationValidation = false }
         )
     }
 

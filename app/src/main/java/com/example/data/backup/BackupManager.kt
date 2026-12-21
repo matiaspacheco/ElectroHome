@@ -3,11 +3,13 @@ package com.example.data.backup
 import com.example.BuildConfig
 import com.example.data.local.AutomationDeviceEntity
 import com.example.data.local.AutomationRuleEntity
+import com.example.data.local.BoardCircuitLinkEntity
 import com.example.data.local.BoardConnectionEntity
 import com.example.data.local.BoardEntity
 import com.example.data.local.BoardPlacementEntity
 import com.example.data.local.CatalogComponentEntity
 import com.example.data.local.CircuitEntity
+import com.example.data.local.ConduitEntity
 import com.example.data.local.DocumentEntity
 import com.example.data.local.ElectricalPointEntity
 import com.example.data.local.PreferenceEntity
@@ -37,7 +39,9 @@ class BackupManager {
         electricalPoints: List<ElectricalPointEntity> = emptyList(),
         automationDevices: List<AutomationDeviceEntity> = emptyList(),
         automationRules: List<AutomationRuleEntity> = emptyList(),
-        documents: List<DocumentEntity> = emptyList()
+        documents: List<DocumentEntity> = emptyList(),
+        conduits: List<ConduitEntity> = emptyList(),
+        boardCircuitLinks: List<BoardCircuitLinkEntity> = emptyList()
     ): String {
         val payload = ElectroHomeBackupPayload(
             format = SUPPORTED_FORMAT,
@@ -56,7 +60,9 @@ class BackupManager {
             electricalPoints = electricalPoints,
             automationDevices = automationDevices,
             automationRules = automationRules,
-            documents = documents
+            documents = documents,
+            conduits = conduits,
+            boardCircuitLinks = boardCircuitLinks
         )
         return adapter.toJson(payload)
     }
@@ -87,6 +93,6 @@ class BackupManager {
 
     companion object {
         const val SUPPORTED_FORMAT = "ELECTROHOME_BACKUP"
-        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_SCHEMA_VERSION = 6
     }
 }

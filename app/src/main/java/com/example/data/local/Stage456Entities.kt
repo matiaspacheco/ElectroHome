@@ -62,7 +62,11 @@ data class CircuitEntity(
     @ColumnInfo(name = "section_mm2") val sectionMm2: Double = 0.0,
     @ColumnInfo(name = "install_method") val installMethod: String = "Cañería embutida (a confirmar)",
     @ColumnInfo(name = "protection_label") val protectionLabel: String = "",
-    @ColumnInfo(name = "notes") val notes: String = ""
+    @ColumnInfo(name = "notes") val notes: String = "",
+    @ColumnInfo(name = "room_id") val roomId: String? = null,
+    @ColumnInfo(name = "insulation_type") val insulationType: String = "PVC IRAM NM 247-3 (a confirmar)",
+    @ColumnInfo(name = "conductor_count") val conductorCount: Int = 3,
+    @ColumnInfo(name = "ambient_temp_c") val ambientTempC: Double = 40.0
 )
 
 @JsonClass(generateAdapter = true)

@@ -17,6 +17,7 @@ enum class ComponentFamily(
     FUENTE("Fuente de alimentación", "Fuente", true),
     BARRA("Barra / Peine de conexión", "Barra / Peine", true),
     BORNERA("Bornera / Repartidor", "Bornera", true),
+    SALIDA_CIRCUITO("Salida de circuito", "Salida cto.", true),
     FUSIBLE("Portafusible / Fusible DIN", "Fusible", true),
     MEDIDOR("Medidor de energía DIN", "Medidor", true),
     CONDUCTOR("Conductor / Cable", "Conductor", false),

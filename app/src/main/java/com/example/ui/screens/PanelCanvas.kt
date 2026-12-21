@@ -34,10 +34,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.example.data.local.BoardConnectionEntity
 import com.example.data.local.BoardEntity
 import com.example.data.local.BoardPlacementEntity
+import com.example.data.local.ConduitEntity
+import com.example.data.local.RoomEntity
+import com.example.domain.model.ConduitType
+import com.example.domain.model.PanelCircuitRow
 import com.example.domain.model.TerminalAnchor
 import com.example.domain.model.TerminalAnchorDefaults
 import com.example.domain.model.TerminalDirection
 import com.example.domain.model.WireType
+import com.example.domain.model.linkedPointIds
+import com.example.domain.model.routeSegments
 import com.example.engineering.BoardValidationSummary
 import com.example.ui.components.ComponentArtPaints
 import com.example.ui.components.drawTechnicalDeviceArt
@@ -66,6 +72,17 @@ private data class WireGeometry(
     val badgeCenter: Offset,
     val badgeText: String,
     val wireType: WireType
+)
+
+private data class ExternalConduitNode(
+    val exitPlacement: BoardPlacementEntity,
+    val circuitRow: PanelCircuitRow?,
+    val conduit: ConduitEntity?,
+    val exitTop: Offset,
+    val cardRect: RectF,
+    val title: String,
+    val subtitle: String,
+    val meta: String
 )
 
 private data class CanvasGeometry(
@@ -267,6 +284,11 @@ fun PanelCanvas(
     onEmptyTap: () -> Unit,
     onPlacementDragMove: (placementId: String, targetRow: Int, targetStartModule: Int) -> Unit,
     onTerminalDragCommit: (placementId: String, terminalId: String, newNormX: Float, newNormY: Float) -> Unit,
+    circuitRows: List<PanelCircuitRow> = emptyList(),
+    conduits: List<ConduitEntity> = emptyList(),
+    rooms: List<RoomEntity> = emptyList(),
+    highlightedCircuitId: String? = null,
+    onExternalConduitTap: (exitPlacement: BoardPlacementEntity, existingConduit: ConduitEntity?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val extra = ElectroHomeThemeExtras.colors
@@ -285,6 +307,19 @@ fun PanelCanvas(
     val placementsById = remember(placements) { placements.associateBy { it.id } }
     val anchorsByPlacementId = remember(placements) {
         placements.associate { it.id to TerminalAnchorDefaults.resolveForPlacement(it) }
+    }
+    val circuitRowByOutputId = remember(circuitRows) {
+        circuitRows.mapNotNull { row -> row.outputPlacement?.id?.let { it to row } }.toMap()
+    }
+    val roomById = remember(rooms) { rooms.associateBy { it.id } }
+    val externalNodes = remember(placements, circuitRows, conduits, rooms, geom) {
+        buildExternalConduitNodes(
+            placements = placements,
+            circuitRows = circuitRows,
+            conduits = conduits,
+            roomById = roomById,
+            geom = geom
+        )
     }
 
     // Draw-phase local preview state for device drag (zero SQLite writes mid-drag)
@@ -322,6 +357,8 @@ fun PanelCanvas(
     val latestOnEmptyTap by rememberUpdatedState(onEmptyTap)
     val latestOnDragCommit by rememberUpdatedState(onPlacementDragMove)
     val latestOnTermCommit by rememberUpdatedState(onTerminalDragCommit)
+    val latestExternalNodes by rememberUpdatedState(externalNodes)
+    val latestOnConduitTap by rememberUpdatedState(onExternalConduitTap)
 
     Box(
         modifier = modifier
@@ -380,7 +417,17 @@ fun PanelCanvas(
                         return@detectTapGestures
                     }
 
-                    // 3. Component body hit-test
+                    // 3. External «CANALIZACIÓN DE SALIDA» node hit-test (below cabinet)
+                    val hitConduitNode = latestExternalNodes.firstOrNull { node ->
+                        worldPt.x in node.cardRect.left..node.cardRect.right &&
+                            worldPt.y in node.cardRect.top..node.cardRect.bottom
+                    }
+                    if (hitConduitNode != null && !latestTerminalEditMode) {
+                        latestOnConduitTap(hitConduitNode.exitPlacement, hitConduitNode.conduit)
+                        return@detectTapGestures
+                    }
+
+                    // 4. Component body hit-test
                     val hitPlacement = curGeom.hitTestPlacement(latestPlacements, worldPt)
                     if (hitPlacement != null) {
                         latestOnPlacementTap(hitPlacement)
@@ -565,15 +612,106 @@ fun PanelCanvas(
                 val p = placements[i]
                 if (p.id == draggingPlacementId) continue // drawn in overlay layer during active drag
                 val (innerPos, innerSize) = geom.deviceInnerRect(p)
+                val rowForOutput = circuitRowByOutputId[p.id]
+                val isHighlightedCto = highlightedCircuitId != null &&
+                    (p.circuitId == highlightedCircuitId || rowForOutput?.protectionPlacement?.id == p.id)
                 drawDinDeviceCard(
                     placement = p,
                     innerPos = innerPos,
                     innerSize = innerSize,
-                    isSelected = p.id in selectedIds,
+                    isSelected = p.id in selectedIds || isHighlightedCto,
                     isConnectSource = p.id == connectSourceId,
                     hasError = p.id in overlapIds || p.id in oobIds,
-                    paints = paints
+                    paints = paints,
+                    outputRow = rowForOutput
                 )
+            }
+
+            // Draw external «CANALIZACIÓN DE SALIDA» zone BELOW cabinet (clearly outside enclosure)
+            if (externalNodes.isNotEmpty()) {
+                val dividerY = geom.cabinetTop + geom.cabinetHeight + 18f
+                drawLine(
+                    color = Color(0xFF0F766E).copy(alpha = 0.45f),
+                    start = Offset(geom.cabinetLeft, dividerY),
+                    end = Offset(geom.cabinetLeft + geom.cabinetWidth, dividerY),
+                    strokeWidth = 1.6f,
+                    pathEffect = paints.previewDashEffect
+                )
+                paints.subSmallPaint.textAlign = Paint.Align.LEFT
+                paints.subSmallPaint.color = if (extra.isDark) 0xFF5EEAD4.toInt() else 0xFF0F766E.toInt()
+                nativeCanvas.drawText(
+                    "EXTERIOR DEL GABINETE — CANALIZACIONES DE SALIDA",
+                    geom.cabinetLeft + 4f,
+                    dividerY - 5f,
+                    paints.subSmallPaint
+                )
+                paints.subSmallPaint.textAlign = Paint.Align.CENTER
+                paints.subSmallPaint.color = 0xFF334155.toInt()
+
+                for (i in externalNodes.indices) {
+                    val node = externalNodes[i]
+                    val isLinked = node.conduit != null
+                    val nodeColor = if (isLinked) Color(0xFF0F766E) else Color(0xFF64748B)
+                    val isHl = highlightedCircuitId != null && node.circuitRow?.circuit?.id == highlightedCircuitId
+                    val cardTop = node.cardRect.top
+                    val cardCenterX = (node.cardRect.left + node.cardRect.right) / 2f
+                    val turnY = dividerY + 14f
+
+                    // Conduit exit stub path from cabinet bottom down to external node
+                    paints.reusablePath.reset()
+                    paints.reusablePath.moveTo(node.exitTop.x, node.exitTop.y)
+                    paints.reusablePath.lineTo(node.exitTop.x, turnY)
+                    paints.reusablePath.lineTo(cardCenterX, turnY)
+                    paints.reusablePath.lineTo(cardCenterX, cardTop)
+                    drawPath(
+                        path = paints.reusablePath,
+                        color = if (isHl) ElectricCyan else nodeColor,
+                        style = Stroke(
+                            width = if (isLinked) 4.2f else 2.2f,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                            pathEffect = if (isLinked) null else paints.previewDashEffect
+                        )
+                    )
+                    // Outer cabinet gland ring (prensaestopa)
+                    drawCircle(Color.White, radius = 5f, center = Offset(node.exitTop.x, geom.cabinetTop + geom.cabinetHeight))
+                    drawCircle(nodeColor, radius = 3.2f, center = Offset(node.exitTop.x, geom.cabinetTop + geom.cabinetHeight))
+
+                    // External conduit card
+                    drawRoundRect(
+                        color = if (extra.isDark) Color(0xFF102A3A) else Color.White,
+                        topLeft = Offset(node.cardRect.left, node.cardRect.top),
+                        size = Size(node.cardRect.width(), node.cardRect.height()),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    drawRoundRect(
+                        color = if (isHl) ElectricCyan else nodeColor,
+                        topLeft = Offset(node.cardRect.left, node.cardRect.top),
+                        size = Size(node.cardRect.width(), node.cardRect.height()),
+                        cornerRadius = CornerRadius(10f, 10f),
+                        style = Stroke(width = if (isHl) 3f else 1.8f, pathEffect = if (isLinked) null else paints.previewDashEffect)
+                    )
+                    // Accent left bar
+                    drawRoundRect(
+                        color = nodeColor,
+                        topLeft = Offset(node.cardRect.left, node.cardRect.top),
+                        size = Size(7f, node.cardRect.height()),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    paints.titleSmallPaint.textAlign = Paint.Align.LEFT
+                    paints.titleSmallPaint.color = if (extra.isDark) 0xFFE2E8F0.toInt() else 0xFF0E1D33.toInt()
+                    nativeCanvas.drawText(node.title, node.cardRect.left + 13f, node.cardRect.top + 19f, paints.titleSmallPaint)
+                    paints.subSmallPaint.textAlign = Paint.Align.LEFT
+                    paints.subSmallPaint.color = if (extra.isDark) 0xFF94A3B8.toInt() else 0xFF334155.toInt()
+                    nativeCanvas.drawText(node.subtitle, node.cardRect.left + 13f, node.cardRect.top + 34f, paints.subSmallPaint)
+                    paints.subSmallPaint.color = if (isLinked) 0xFF0F766E.toInt() else 0xFFD97706.toInt()
+                    nativeCanvas.drawText(node.meta, node.cardRect.left + 13f, node.cardRect.top + 48f, paints.subSmallPaint)
+                    // Restore centered defaults
+                    paints.titleSmallPaint.textAlign = Paint.Align.CENTER
+                    paints.titleSmallPaint.color = 0xFF0E1D33.toInt()
+                    paints.subSmallPaint.textAlign = Paint.Align.CENTER
+                    paints.subSmallPaint.color = 0xFF334155.toInt()
+                }
             }
 
             drawContext.canvas.restore()
@@ -630,6 +768,10 @@ fun PanelCanvas(
             for (i in wires.indices) {
                 val wg = wires[i]
                 val isSelectedWire = wg.connection.id == selectedConnectionId
+                val isHlWire = highlightedCircuitId != null &&
+                    (wg.connection.circuitId == highlightedCircuitId ||
+                        circuitRowByOutputId[wg.connection.toPlacementId]?.circuit?.id == highlightedCircuitId ||
+                        circuitRowByOutputId[wg.connection.fromPlacementId]?.circuit?.id == highlightedCircuitId)
                 val wireColor = Color(wg.wireType.hexColor)
 
                 path.reset()
@@ -638,10 +780,10 @@ fun PanelCanvas(
                 path.lineTo(wg.endPt.x, wg.midY)
                 path.lineTo(wg.endPt.x, wg.endPt.y)
 
-                if (isSelectedWire) {
+                if (isSelectedWire || isHlWire) {
                     drawPath(
                         path = path,
-                        color = ElectricCyan.copy(alpha = 0.55f),
+                        color = ElectricCyan.copy(alpha = if (isSelectedWire) 0.55f else 0.40f),
                         style = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                 }
@@ -649,7 +791,7 @@ fun PanelCanvas(
                     path = path,
                     color = wireColor,
                     style = Stroke(
-                        width = if (isSelectedWire) 5.5f else 4f,
+                        width = if (isSelectedWire || isHlWire) 5.5f else 4f,
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round,
                         pathEffect = if (wg.wireType.dashed) paints.wireDashEffect else null
@@ -893,6 +1035,68 @@ private fun DrawScope.drawBusbar(
     drawContext.canvas.nativeCanvas.drawText(label, left - 20f, top + 12f, labelPaint)
 }
 
+private fun buildExternalConduitNodes(
+    placements: List<BoardPlacementEntity>,
+    circuitRows: List<PanelCircuitRow>,
+    conduits: List<ConduitEntity>,
+    roomById: Map<String, RoomEntity>,
+    geom: CanvasGeometry
+): List<ExternalConduitNode> {
+    val exitPlacements = placements.filter { it.family == "SALIDA_CIRCUITO" }
+    if (exitPlacements.isEmpty()) return emptyList()
+    val rowByOutputId = circuitRows.mapNotNull { row -> row.outputPlacement?.id?.let { it to row } }.toMap()
+    val sortedExits = exitPlacements.sortedWith(compareBy({ it.rowIndex }, { it.startModule }))
+    val cardW = 152f
+    val cardH = 58f
+    val gap = 14f
+    val totalW = sortedExits.size * cardW + (sortedExits.size - 1) * gap
+    val startX = -totalW / 2f
+    val cardTop = geom.cabinetTop + geom.cabinetHeight + 48f
+
+    return sortedExits.mapIndexed { idx, exit ->
+        val row = rowByOutputId[exit.id]
+        val conduit = row?.outputConduit
+            ?: conduits.firstOrNull { it.exitPlacementId == exit.id }
+            ?: exit.circuitId?.let { cid -> conduits.firstOrNull { it.circuitId == cid } }
+        val (exitPos, exitSize) = geom.deviceInnerRect(exit)
+        val exitBottomCenter = Offset(exitPos.x + exitSize.width / 2f, exitPos.y + exitSize.height)
+        val left = startX + idx * (cardW + gap)
+        val rect = RectF(left, cardTop, left + cardW, cardTop + cardH)
+        val destRoom = conduit?.destRoomId?.let(roomById::get)?.name
+            ?: row?.roomNames?.firstOrNull()
+            ?: "Sin ambiente"
+        val title = if (conduit != null) {
+            conduit.name.take(20)
+        } else {
+            "+ Canalización (${row?.circuit?.code ?: exit.label})"
+        }
+        val subtitle = if (conduit != null) {
+            val typeShort = ConduitType.fromName(conduit.conduitType).shortLabel
+            val diam = conduit.diameterOrSize.ifBlank { "diám. s/d" }
+            "$typeShort · $diam · ${if (conduit.lengthM > 0) "${conduit.lengthM}m" else "long. s/d"}"
+        } else {
+            "Destino: $destRoom".take(24)
+        }
+        val meta = if (conduit != null) {
+            val segs = conduit.routeSegments().size
+            val pts = (conduit.linkedPointIds().size).coerceAtLeast(row?.pointCount ?: 0)
+            "→ $destRoom · $pts pts${if (segs > 0) " · $segs tr." else ""}".take(27)
+        } else {
+            "Tocá para crear y vincular"
+        }
+        ExternalConduitNode(
+            exitPlacement = exit,
+            circuitRow = row,
+            conduit = conduit,
+            exitTop = exitBottomCenter,
+            cardRect = rect,
+            title = title,
+            subtitle = subtitle,
+            meta = meta
+        )
+    }
+}
+
 private fun DrawScope.drawDinDeviceCard(
     placement: BoardPlacementEntity,
     innerPos: Offset,
@@ -900,7 +1104,8 @@ private fun DrawScope.drawDinDeviceCard(
     isSelected: Boolean,
     isConnectSource: Boolean,
     hasError: Boolean,
-    paints: PanelCanvasPaints
+    paints: PanelCanvasPaints,
+    outputRow: PanelCircuitRow? = null
 ) {
     // Rich family-specific schematic vector illustration
     drawTechnicalDeviceArt(
@@ -923,36 +1128,67 @@ private fun DrawScope.drawDinDeviceCard(
     val titlePaint = if (boxW < 46f) paints.titleSmallPaint else paints.titlePaint
     val subPaint = if (boxW < 46f) paints.subSmallPaint else paints.subPaint
 
-    // Device identifier label
-    nativeCanvas.drawText(
-        placement.label,
-        boxLeft + boxW / 2f,
-        boxTop + 31f,
-        titlePaint
-    )
+    if (placement.family == "SALIDA_CIRCUITO") {
+        // Show circuit code, destination room, section, and live L / N / PE connection indicators
+        val shortTitle = outputRow?.let { "SAL ${it.circuit.code}" } ?: placement.label
+        nativeCanvas.drawText(shortTitle.take(12), boxLeft + boxW / 2f, boxTop + 56f, titlePaint)
+        val roomOrName = outputRow?.roomNames?.firstOrNull()
+            ?: outputRow?.circuit?.name
+            ?: placement.model
+        nativeCanvas.drawText(roomOrName.take(12), boxLeft + boxW / 2f, boxTop + 70f, paints.subSmallPaint)
+        val sec = outputRow?.link?.phaseSectionMm2?.takeIf { it.isNotBlank() }
+            ?: placement.curveType
+        if (sec.isNotBlank()) {
+            nativeCanvas.drawText(sec.take(10), boxLeft + boxW / 2f, boxTop + 82f, paints.subSmallPaint)
+        }
+        // Live L / N / PE wiring status pills directly on the physical component
+        val dotY = boxTop + boxH - 12f
+        val flags = listOf(
+            Triple(boxLeft + boxW * 0.22f, Color(0xFFE53935), outputRow?.hasLConnection == true),
+            Triple(boxLeft + boxW * 0.50f, Color(0xFF1E88E5), outputRow?.hasNConnection == true),
+            Triple(boxLeft + boxW * 0.78f, Color(0xFF2E9E45), outputRow?.hasPeConnection == true)
+        )
+        for ((dx, color, wired) in flags) {
+            if (wired) {
+                drawCircle(color, radius = 4.6f, center = Offset(dx, dotY))
+            } else {
+                drawCircle(Color.White, radius = 4.4f, center = Offset(dx, dotY))
+                drawCircle(color, radius = 4.4f, center = Offset(dx, dotY), style = Stroke(width = 1.6f))
+            }
+        }
+    } else {
+        // Device identifier label
+        nativeCanvas.drawText(
+            placement.label,
+            boxLeft + boxW / 2f,
+            boxTop + 31f,
+            titlePaint
+        )
 
-    // Summary rating label (e.g., 16A C / 40A 30mA / 2M)
-    val subText = buildString {
-        if (placement.ratedCurrentA > 0) append("${formatCleanNumber(placement.ratedCurrentA)}A")
-        if (placement.curveType.isNotBlank()) append(" ${placement.curveType}")
-        if (placement.differentialMa > 0) append(" ${placement.differentialMa}mA")
-        if (isEmpty()) append("${placement.moduleWidth}M")
-    }.trim()
-    nativeCanvas.drawText(
-        subText,
-        boxLeft + boxW / 2f,
-        boxTop + boxH - 18f,
-        subPaint
-    )
+        // Summary rating label (e.g., 16A C / 40A 30mA / 2M)
+        val subText = buildString {
+            if (placement.ratedCurrentA > 0) append("${formatCleanNumber(placement.ratedCurrentA)}A")
+            if (placement.curveType.isNotBlank()) append(" ${placement.curveType}")
+            if (placement.differentialMa > 0) append(" ${placement.differentialMa}mA")
+            if (isEmpty()) append("${placement.moduleWidth}M")
+        }.trim()
+        nativeCanvas.drawText(
+            subText,
+            boxLeft + boxW / 2f,
+            boxTop + boxH - 18f,
+            subPaint
+        )
+    }
 
     // Selection / Error / Connect outline
     val borderColor = when {
         hasError -> errorBorderColor
         isConnectSource -> AutomationTurquoise
         isSelected -> ElectricCyan
+        placement.family == "SALIDA_CIRCUITO" -> Color(0xFF0F766E)
         else -> defaultBorderColor
     }
-    val strokeW = if (hasError || isSelected || isConnectSource) 4.2f else 1.5f
+    val strokeW = if (hasError || isSelected || isConnectSource) 4.2f else if (placement.family == "SALIDA_CIRCUITO") 2.2f else 1.5f
     drawRoundRect(
         color = borderColor,
         topLeft = innerPos,

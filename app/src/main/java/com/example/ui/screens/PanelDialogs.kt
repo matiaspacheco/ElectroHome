@@ -56,7 +56,11 @@ import com.example.data.local.BoardPlacementEntity
 import com.example.data.local.CircuitEntity
 import com.example.data.local.ProjectEntity
 import com.example.domain.model.ConductorEvaluationContext
+import com.example.domain.model.CompatibilitySeverity
+import com.example.domain.model.EarthingScheme
+import com.example.domain.model.ElectricalTerminalCompatibility
 import com.example.domain.model.EnclosureType
+import com.example.domain.model.PanelZone
 import com.example.domain.model.TerminalAnchor
 import com.example.domain.model.TerminalAnchorDefaults
 import com.example.domain.model.WireType
@@ -191,6 +195,7 @@ fun NewConnectionDialog(
     from: BoardPlacementEntity,
     to: BoardPlacementEntity,
     circuits: List<CircuitEntity>,
+    earthingScheme: EarthingScheme = EarthingScheme.A_CONFIRMAR,
     onDismiss: () -> Unit,
     onConfirm: (
         wireType: WireType,
@@ -200,13 +205,27 @@ fun NewConnectionDialog(
         label: String,
         fromTerminalId: String,
         toTerminalId: String,
-        circuitCode: String
+        circuitCode: String,
+        circuitId: String?,
+        insulationType: String,
+        conductorMaterial: String,
+        conductorCount: Int,
+        lengthM: Double,
+        ambientTempC: Double,
+        installMethod: String
     ) -> Unit
 ) {
     val fromAnchors = remember(from) { TerminalAnchorDefaults.resolveForPlacement(from) }
     val toAnchors = remember(to) { TerminalAnchorDefaults.resolveForPlacement(to) }
     val initialFrom = remember(from) { TerminalAnchorDefaults.resolveAnchor(from, "", "", isOrigin = true) }
     val initialTo = remember(to) { TerminalAnchorDefaults.resolveAnchor(to, "", "", isOrigin = false) }
+    val suggestedWire = remember(from, to, initialFrom, initialTo) {
+        when {
+            ElectricalTerminalCompatibility.isPePlacement(from) || ElectricalTerminalCompatibility.isPePlacement(to) -> WireType.PE
+            ElectricalTerminalCompatibility.isNeutralPlacement(from) || ElectricalTerminalCompatibility.isNeutralPlacement(to) -> WireType.NEUTRO
+            else -> WireType.FASE
+        }
+    }
 
     ConnectionEditorDialogContent(
         dialogTitle = "Conectar ${from.label} → ${to.label}",
@@ -216,16 +235,23 @@ fun NewConnectionDialog(
         fromAnchors = fromAnchors,
         toAnchors = toAnchors,
         circuits = circuits,
-        initialWireType = WireType.FASE,
+        earthingScheme = earthingScheme,
+        initialWireType = suggestedWire,
         initialSection = "2,5 mm²",
         initialFromAnchor = initialFrom,
         initialToAnchor = initialTo,
         initialCircuitCode = "",
         initialLabel = "",
+        initialInsulation = "",
+        initialMaterial = "Cobre",
+        initialConductorCount = 1,
+        initialLengthM = 0.0,
+        initialAmbientTempC = 40.0,
+        initialInstallMethod = "",
         onDismiss = onDismiss,
         onDelete = null,
-        onConfirm = { wire, section, fromAnchor, toAnchor, circuitCode, label ->
-            onConfirm(wire, section, fromAnchor.name, toAnchor.name, label, fromAnchor.id, toAnchor.id, circuitCode)
+        onConfirm = { wire, section, fromAnchor, toAnchor, circuitCode, circuitId, label, insul, mat, count, len, temp, method ->
+            onConfirm(wire, section, fromAnchor.name, toAnchor.name, label, fromAnchor.id, toAnchor.id, circuitCode, circuitId, insul, mat, count, len, temp, method)
         }
     )
 }
@@ -236,6 +262,7 @@ fun EditConnectionDialog(
     from: BoardPlacementEntity,
     to: BoardPlacementEntity,
     circuits: List<CircuitEntity>,
+    earthingScheme: EarthingScheme = EarthingScheme.A_CONFIRMAR,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onSave: (BoardConnectionEntity) -> Unit
@@ -257,15 +284,22 @@ fun EditConnectionDialog(
         fromAnchors = fromAnchors,
         toAnchors = toAnchors,
         circuits = circuits,
+        earthingScheme = earthingScheme,
         initialWireType = WireType.fromName(connection.wireType),
         initialSection = connection.sectionMm2.ifBlank { "2,5 mm²" },
         initialFromAnchor = initialFrom,
         initialToAnchor = initialTo,
         initialCircuitCode = connection.circuitCode,
         initialLabel = connection.label,
+        initialInsulation = connection.insulationType,
+        initialMaterial = connection.conductorMaterial.ifBlank { "Cobre" },
+        initialConductorCount = connection.conductorCount.coerceAtLeast(1),
+        initialLengthM = connection.lengthM,
+        initialAmbientTempC = connection.ambientTempC,
+        initialInstallMethod = connection.installMethod,
         onDismiss = onDismiss,
         onDelete = onDelete,
-        onConfirm = { wire, section, fromAnchor, toAnchor, circuitCode, label ->
+        onConfirm = { wire, section, fromAnchor, toAnchor, circuitCode, circuitId, label, insul, mat, count, len, temp, method ->
             onSave(
                 connection.copy(
                     wireType = wire.name,
@@ -275,7 +309,14 @@ fun EditConnectionDialog(
                     fromTerminalId = fromAnchor.id,
                     toTerminalId = toAnchor.id,
                     circuitCode = circuitCode.trim(),
-                    label = label.trim()
+                    circuitId = circuitId,
+                    label = label.trim(),
+                    insulationType = insul.trim(),
+                    conductorMaterial = mat.trim().ifBlank { "Cobre" },
+                    conductorCount = count.coerceAtLeast(1),
+                    lengthM = len.coerceAtLeast(0.0),
+                    ambientTempC = temp,
+                    installMethod = method.trim()
                 )
             )
         }
@@ -292,15 +333,22 @@ private fun ConnectionEditorDialogContent(
     fromAnchors: List<TerminalAnchor>,
     toAnchors: List<TerminalAnchor>,
     circuits: List<CircuitEntity>,
+    earthingScheme: EarthingScheme,
     initialWireType: WireType,
     initialSection: String,
     initialFromAnchor: TerminalAnchor,
     initialToAnchor: TerminalAnchor,
     initialCircuitCode: String,
     initialLabel: String,
+    initialInsulation: String,
+    initialMaterial: String,
+    initialConductorCount: Int,
+    initialLengthM: Double,
+    initialAmbientTempC: Double,
+    initialInstallMethod: String,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)?,
-    onConfirm: (WireType, String, TerminalAnchor, TerminalAnchor, String, String) -> Unit
+    onConfirm: (WireType, String, TerminalAnchor, TerminalAnchor, String, String?, String, String, String, Int, Double, Double, String) -> Unit
 ) {
     var selectedWire by remember { mutableStateOf(initialWireType) }
     var section by remember { mutableStateOf(initialSection) }
@@ -308,6 +356,12 @@ private fun ConnectionEditorDialogContent(
     var selectedToAnchor by remember { mutableStateOf(initialToAnchor) }
     var selectedCircuitCode by remember { mutableStateOf(initialCircuitCode) }
     var label by remember { mutableStateOf(initialLabel) }
+    var insulation by remember { mutableStateOf(initialInsulation) }
+    var material by remember { mutableStateOf(initialMaterial) }
+    var conductorCountText by remember { mutableStateOf(initialConductorCount.toString()) }
+    var lengthText by remember { mutableStateOf(if (initialLengthM > 0) initialLengthM.toString() else "") }
+    var tempText by remember { mutableStateOf(initialAmbientTempC.toString()) }
+    var installMethod by remember { mutableStateOf(initialInstallMethod) }
 
     var fromExpanded by remember { mutableStateOf(false) }
     var toExpanded by remember { mutableStateOf(false) }
@@ -319,6 +373,17 @@ private fun ConnectionEditorDialogContent(
     val evalCtx = remember(linkedCircuit, from, to) {
         ConductorEvaluationContext.fromProjectData(linkedCircuit, from, to)
     }
+    val compatibility = remember(selectedWire, selectedFromAnchor, selectedToAnchor, from, to, earthingScheme) {
+        ElectricalTerminalCompatibility.validateConnection(
+            wireType = selectedWire,
+            fromAnchor = selectedFromAnchor,
+            toAnchor = selectedToAnchor,
+            fromPlacement = from,
+            toPlacement = to,
+            earthingScheme = earthingScheme
+        )
+    }
+    val extra = ElectroHomeThemeExtras.colors
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -463,6 +528,67 @@ private fun ConnectionEditorDialogContent(
                     }
                 }
 
+                if (compatibility.severity != CompatibilitySeverity.OK) {
+                    val bannerBg = if (compatibility.isBlocked) extra.errorBg else extra.warningBg
+                    val bannerFg = if (compatibility.isBlocked) MaterialTheme.colorScheme.error else extra.warning
+                    Surface(color = bannerBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(compatibility.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = bannerFg)
+                            Text(compatibility.reason, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+
+                // Extended conductor metadata (optional)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = material,
+                        onValueChange = { material = it },
+                        label = { Text("Material") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = insulation,
+                        onValueChange = { insulation = it },
+                        label = { Text("Aislación") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = conductorCountText,
+                        onValueChange = { conductorCountText = it.filter(Char::isDigit) },
+                        label = { Text("Cant.") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(0.7f)
+                    )
+                    OutlinedTextField(
+                        value = lengthText,
+                        onValueChange = { lengthText = it },
+                        label = { Text("Long. (m)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = tempText,
+                        onValueChange = { tempText = it },
+                        label = { Text("Temp. °C") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = installMethod,
+                    onValueChange = { installMethod = it },
+                    label = { Text("Método de instalación (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
@@ -475,9 +601,23 @@ private fun ConnectionEditorDialogContent(
         confirmButton = {
             Button(
                 onClick = {
-                    onConfirm(selectedWire, section, selectedFromAnchor, selectedToAnchor, selectedCircuitCode, label)
+                    onConfirm(
+                        selectedWire,
+                        section,
+                        selectedFromAnchor,
+                        selectedToAnchor,
+                        selectedCircuitCode,
+                        linkedCircuit?.id,
+                        label,
+                        insulation,
+                        material,
+                        conductorCountText.toIntOrNull() ?: 1,
+                        lengthText.replace(',', '.').toDoubleOrNull() ?: 0.0,
+                        tempText.replace(',', '.').toDoubleOrNull() ?: 40.0,
+                        installMethod
+                    )
                 },
-                enabled = section.isNotBlank(),
+                enabled = section.isNotBlank() && !compatibility.isBlocked,
                 modifier = Modifier.testTag("connection_confirm_button")
             ) { Text(confirmLabel) }
         },
@@ -568,26 +708,64 @@ fun ConnectionsListDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditPlacementDialog(
     placement: BoardPlacementEntity,
     onDismiss: () -> Unit,
-    onSave: (label: String, notes: String) -> Unit
+    onSave: (label: String, notes: String, zoneId: String, terminalCapacity: Int) -> Unit
 ) {
     var label by remember { mutableStateOf(placement.label) }
     var notes by remember { mutableStateOf(placement.notes) }
+    var zone by remember { mutableStateOf(PanelZone.fromName(placement.zoneId)) }
+    var zoneExpanded by remember { mutableStateOf(false) }
+    var capacityText by remember { mutableStateOf(if (placement.terminalCapacity > 0) placement.terminalCapacity.toString() else "") }
+    val showCapacity = placement.family == "BARRA" || placement.family == "BORNERA"
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Editar ${placement.label}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(placement.model, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Identificador / etiqueta") }, singleLine = true)
+                ExposedDropdownMenuBox(expanded = zoneExpanded, onExpandedChange = { zoneExpanded = !zoneExpanded }) {
+                    OutlinedTextField(
+                        value = "${zone.shortLabel} — ${zone.label}",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Zona del tablero (1–10)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = zoneExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    )
+                    ExposedDropdownMenu(expanded = zoneExpanded, onDismissRequest = { zoneExpanded = false }) {
+                        PanelZone.entries.forEach { z ->
+                            DropdownMenuItem(
+                                text = { Text("${z.shortLabel} — ${z.label}") },
+                                onClick = { zone = z; zoneExpanded = false }
+                            )
+                        }
+                    }
+                }
+                if (showCapacity) {
+                    OutlinedTextField(
+                        value = capacityText,
+                        onValueChange = { capacityText = it.filter(Char::isDigit) },
+                        label = { Text("Capacidad de bornes (ej. 8)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                }
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Observaciones") }, minLines = 2)
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(label, notes) }) { Text("Guardar") }
+            Button(onClick = { onSave(label, notes, zone.name, capacityText.toIntOrNull() ?: placement.terminalCapacity) }) {
+                Text("Guardar")
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancelar") }

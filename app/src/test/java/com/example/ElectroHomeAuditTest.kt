@@ -60,8 +60,8 @@ class ElectroHomeAuditTest {
 
     @Test
     fun `build config reflects bumped audit version and build number`() {
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
-        assertEquals(6, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.0", BuildConfig.VERSION_NAME)
+        assertEquals(8, BuildConfig.VERSION_CODE)
         assertTrue(BuildConfig.BUILD_DATE.isNotBlank())
     }
 
@@ -170,13 +170,17 @@ class ElectroHomeAuditTest {
     }
 
     @Test
-    fun `database migration chain from v1 to v3 is registered`() {
+    fun `database migration chain from v1 to v6 is registered`() {
         assertEquals(1, ElectroHomeDatabase.MIGRATION_1_2.startVersion)
         assertEquals(2, ElectroHomeDatabase.MIGRATION_1_2.endVersion)
         assertEquals(2, ElectroHomeDatabase.MIGRATION_2_3.startVersion)
         assertEquals(3, ElectroHomeDatabase.MIGRATION_2_3.endVersion)
         assertEquals(3, ElectroHomeDatabase.MIGRATION_3_4.startVersion)
         assertEquals(4, ElectroHomeDatabase.MIGRATION_3_4.endVersion)
-        assertEquals(4, db.openHelper.readableDatabase.version)
+        assertEquals(4, ElectroHomeDatabase.MIGRATION_4_5.startVersion)
+        assertEquals(5, ElectroHomeDatabase.MIGRATION_4_5.endVersion)
+        assertEquals(5, ElectroHomeDatabase.MIGRATION_5_6.startVersion)
+        assertEquals(6, ElectroHomeDatabase.MIGRATION_5_6.endVersion)
+        assertEquals(6, db.openHelper.readableDatabase.version)
     }
 }

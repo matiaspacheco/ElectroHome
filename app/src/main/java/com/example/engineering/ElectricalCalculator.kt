@@ -68,6 +68,20 @@ data class ElectricalAnalysisReport(
 object ElectricalCalculator {
     private const val COPPER_CONDUCTIVITY_REF = 56.0 // m / (ohm * mm²), reference annealed copper 20°C
 
+    fun estimateCurrentA(
+        powerW: Double,
+        voltageV: Int,
+        phases: Int,
+        powerFactor: Double
+    ): Double {
+        if (powerW <= 0.0 || voltageV <= 0 || powerFactor !in 0.1..1.0) return 0.0
+        return if (phases == 3) {
+            powerW / (sqrt(3.0) * voltageV * powerFactor)
+        } else {
+            powerW / (voltageV * powerFactor)
+        }
+    }
+
     fun analyze(
         project: ProjectEntity,
         rooms: List<RoomEntity>,

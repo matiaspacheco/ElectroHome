@@ -25,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MeetingRoom
 import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material3.AlertDialog
@@ -41,10 +43,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,8 +67,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.CircuitEntity
+import com.example.data.local.ConduitEntity
 import com.example.data.local.ElectricalPointEntity
 import com.example.data.local.RoomEntity
+import com.example.domain.model.ConduitType
+import com.example.domain.model.calculateConduitOccupancy
 import com.example.engineering.ValidationRuleStatus
 import com.example.ui.components.GuidedTipCard
 import com.example.ui.components.SafetyDisclaimerBanner
@@ -92,14 +97,21 @@ fun ElectricalScreen(
     onSaveCircuit: (CircuitEntity) -> Unit,
     onDeleteCircuit: (String) -> Unit,
     onSavePoint: (ElectricalPointEntity) -> Unit,
-    onDeletePoint: (String) -> Unit
+    onDeletePoint: (String) -> Unit,
+    onSaveConduit: (ConduitEntity) -> Unit = {},
+    onDeleteConduit: (String) -> Unit = {}
 ) {
     BackHandler { onBack() }
     val extra = ElectroHomeThemeExtras.colors
     var selectedTab by remember { mutableIntStateOf(0) }
+    var editingRoom by remember { mutableStateOf<RoomEntity?>(null) }
     var showAddRoom by remember { mutableStateOf(false) }
+    var editingCircuit by remember { mutableStateOf<CircuitEntity?>(null) }
     var showAddCircuit by remember { mutableStateOf(false) }
+    var editingPoint by remember { mutableStateOf<ElectricalPointEntity?>(null) }
     var showAddPoint by remember { mutableStateOf(false) }
+    var editingConduit by remember { mutableStateOf<ConduitEntity?>(null) }
+    var showAddConduit by remember { mutableStateOf(false) }
 
     val activeProject = state.activeProject
     val report = state.electricalReport
@@ -128,13 +140,14 @@ fun ElectricalScreen(
             )
         },
         floatingActionButton = {
-            if (activeProject != null && selectedTab in 0..2) {
+            if (activeProject != null && selectedTab in 0..3) {
                 FloatingActionButton(
                     onClick = {
                         when (selectedTab) {
-                            0 -> showAddRoom = true
-                            1 -> showAddPoint = true
-                            2 -> showAddCircuit = true
+                            0 -> { editingRoom = null; showAddRoom = true }
+                            1 -> { editingPoint = null; showAddPoint = true }
+                            2 -> { editingCircuit = null; showAddCircuit = true }
+                            3 -> { editingConduit = null; showAddConduit = true }
                         }
                     },
                     containerColor = ElectricCyan,
@@ -170,11 +183,12 @@ fun ElectricalScreen(
                 .padding(innerPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            TabRow(selectedTabIndex = selectedTab) {
+            ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 8.dp) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Ambientes (${state.rooms.size})", maxLines = 1) })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Puntos (${state.points.size})", maxLines = 1) })
                 Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Circuitos (${state.circuits.size})", maxLines = 1) })
-                Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Cálculos", maxLines = 1) })
+                Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Canalizaciones (${state.conduits.size})", maxLines = 1) })
+                Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Cálculos", maxLines = 1) })
             }
 
             LazyColumn(
@@ -219,6 +233,9 @@ fun ElectricalScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                        IconButton(onClick = { editingRoom = room; showAddRoom = true }) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Editar ambiente", modifier = Modifier.size(18.dp))
+                                        }
                                         IconButton(onClick = { onDeleteRoom(room.id) }) {
                                             Icon(Icons.Rounded.Delete, contentDescription = "Eliminar ambiente", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                         }
@@ -256,6 +273,9 @@ fun ElectricalScreen(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                        }
+                                        IconButton(onClick = { editingPoint = pt; showAddPoint = true }) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Editar punto", modifier = Modifier.size(18.dp))
                                         }
                                         IconButton(onClick = { onDeletePoint(pt.id) }) {
                                             Icon(Icons.Rounded.Delete, contentDescription = "Eliminar punto", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
@@ -308,6 +328,9 @@ fun ElectricalScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                        IconButton(onClick = { editingCircuit = c; showAddCircuit = true }) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Editar circuito", modifier = Modifier.size(18.dp))
+                                        }
                                         IconButton(onClick = { onDeleteCircuit(c.id) }) {
                                             Icon(Icons.Rounded.Delete, contentDescription = "Eliminar circuito", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                         }
@@ -318,6 +341,52 @@ fun ElectricalScreen(
                     }
 
                     3 -> {
+                        if (state.conduits.isEmpty()) {
+                            item { EmptyTabNote("No hay canalizaciones externas registradas. Tocá + para cargar cañerías, conductos, bandejas o cajas de paso.") }
+                        } else {
+                            val roomMap = state.rooms.associateBy { it.id }
+                            val circuitMap = state.circuits.associateBy { it.id }
+                            items(state.conduits, key = { it.id }) { c ->
+                                val occ = calculateConduitOccupancy(c)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, extra.subtleBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Cable, contentDescription = null, tint = extra.panelAccent)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("${c.name} · ${ConduitType.fromName(c.conduitType).shortLabel}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "${c.material} · ${c.diameterOrSize.ifBlank { "diám. s/d" }} · ${formatCleanNumber(c.lengthM)} m · ${c.conductorCount} cond.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                "Cto: ${c.circuitId?.let { circuitMap[it]?.code } ?: "—"} · ${c.originRoomId?.let { roomMap[it]?.name } ?: "Tablero"} → ${c.destRoomId?.let { roomMap[it]?.name } ?: "Destino s/d"}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text("${occ.status.label}: ${occ.message}", style = MaterialTheme.typography.labelSmall, color = extra.info)
+                                        }
+                                        IconButton(onClick = { editingConduit = c; showAddConduit = true }) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Editar canalización", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(onClick = { onDeleteConduit(c.id) }) {
+                                            Icon(Icons.Rounded.Delete, contentDescription = "Eliminar canalización", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    4 -> {
                         if (report != null) {
                             // Demand Factor Slider
                             item {
@@ -426,10 +495,12 @@ fun ElectricalScreen(
     if (showAddRoom && activeProject != null) {
         AddRoomDialog(
             projectId = activeProject.id,
-            onDismiss = { showAddRoom = false },
+            existing = editingRoom,
+            onDismiss = { showAddRoom = false; editingRoom = null },
             onSave = {
                 onSaveRoom(it)
                 showAddRoom = false
+                editingRoom = null
             }
         )
     }
@@ -437,12 +508,15 @@ fun ElectricalScreen(
     if (showAddCircuit && activeProject != null) {
         AddCircuitDialog(
             projectId = activeProject.id,
+            existing = editingCircuit,
+            rooms = state.rooms,
             nextCode = "C${state.circuits.size + 1}",
             defaultVoltage = activeProject.voltage,
-            onDismiss = { showAddCircuit = false },
+            onDismiss = { showAddCircuit = false; editingCircuit = null },
             onSave = {
                 onSaveCircuit(it)
                 showAddCircuit = false
+                editingCircuit = null
             }
         )
     }
@@ -450,13 +524,31 @@ fun ElectricalScreen(
     if (showAddPoint && activeProject != null) {
         AddPointDialog(
             projectId = activeProject.id,
+            existing = editingPoint,
             rooms = state.rooms,
             circuits = state.circuits,
-            onDismiss = { showAddPoint = false },
+            onDismiss = { showAddPoint = false; editingPoint = null },
             onSave = {
                 onSavePoint(it)
                 showAddPoint = false
+                editingPoint = null
             }
+        )
+    }
+
+    if (showAddConduit && activeProject != null) {
+        ConduitEditorDialog(
+            projectId = activeProject.id,
+            existing = editingConduit,
+            circuits = state.circuits,
+            rooms = state.rooms,
+            points = state.points,
+            onSave = {
+                onSaveConduit(it)
+                showAddConduit = false
+                editingConduit = null
+            },
+            onDismiss = { showAddConduit = false; editingConduit = null }
         )
     }
 }
@@ -479,17 +571,22 @@ private fun EmptyTabNote(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddRoomDialog(projectId: String, onDismiss: () -> Unit, onSave: (RoomEntity) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(roomTypes.first()) }
-    var length by remember { mutableStateOf("") }
-    var width by remember { mutableStateOf("") }
-    var height by remember { mutableStateOf("2.6") }
+private fun AddRoomDialog(
+    projectId: String,
+    existing: RoomEntity? = null,
+    onDismiss: () -> Unit,
+    onSave: (RoomEntity) -> Unit
+) {
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var type by remember { mutableStateOf(existing?.roomType ?: roomTypes.first()) }
+    var length by remember { mutableStateOf(if ((existing?.lengthM ?: 0.0) > 0) existing!!.lengthM.toString() else "") }
+    var width by remember { mutableStateOf(if ((existing?.widthM ?: 0.0) > 0) existing!!.widthM.toString() else "") }
+    var height by remember { mutableStateOf((existing?.heightM ?: 2.6).toString()) }
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo ambiente") },
+        title = { Text(if (existing == null) "Nuevo ambiente" else "Editar ambiente") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
@@ -515,7 +612,16 @@ private fun AddRoomDialog(projectId: String, onDismiss: () -> Unit, onSave: (Roo
                 onClick = {
                     val l = length.replace(',', '.').toDoubleOrNull() ?: 0.0
                     val w = width.replace(',', '.').toDoubleOrNull() ?: 0.0
-                    onSave(RoomEntity(UUID.randomUUID().toString(), projectId, name, type, l, w, height.replace(',', '.').toDoubleOrNull() ?: 2.6, l * w))
+                    onSave(
+                        (existing ?: RoomEntity(UUID.randomUUID().toString(), projectId, name)).copy(
+                            name = name,
+                            roomType = type,
+                            lengthM = l,
+                            widthM = w,
+                            heightM = height.replace(',', '.').toDoubleOrNull() ?: 2.6,
+                            areaM2 = l * w
+                        )
+                    )
                 },
                 enabled = name.isNotBlank()
             ) { Text("Guardar") }
@@ -526,20 +632,29 @@ private fun AddRoomDialog(projectId: String, onDismiss: () -> Unit, onSave: (Roo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddCircuitDialog(projectId: String, nextCode: String, defaultVoltage: Int, onDismiss: () -> Unit, onSave: (CircuitEntity) -> Unit) {
-    var code by remember { mutableStateOf(nextCode) }
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf("TUG") }
-    var powerW by remember { mutableStateOf("") }
-    var lengthM by remember { mutableStateOf("") }
-    var sectionMm2 by remember { mutableStateOf("2.5") }
-    var phases by remember { mutableIntStateOf(1) }
-    var protection by remember { mutableStateOf("") }
+private fun AddCircuitDialog(
+    projectId: String,
+    existing: CircuitEntity? = null,
+    rooms: List<RoomEntity> = emptyList(),
+    nextCode: String,
+    defaultVoltage: Int,
+    onDismiss: () -> Unit,
+    onSave: (CircuitEntity) -> Unit
+) {
+    var code by remember { mutableStateOf(existing?.code ?: nextCode) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var type by remember { mutableStateOf(existing?.circuitType ?: "TUG") }
+    var roomId by remember { mutableStateOf(existing?.roomId) }
+    var powerW by remember { mutableStateOf(if ((existing?.powerW ?: 0.0) > 0) existing!!.powerW.toString() else "") }
+    var lengthM by remember { mutableStateOf(if ((existing?.lengthM ?: 0.0) > 0) existing!!.lengthM.toString() else "") }
+    var sectionMm2 by remember { mutableStateOf(if ((existing?.sectionMm2 ?: 0.0) > 0) existing!!.sectionMm2.toString() else "2.5") }
+    var phases by remember { mutableIntStateOf(existing?.phases ?: 1) }
+    var protection by remember { mutableStateOf(existing?.protectionLabel ?: "") }
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo circuito") },
+        title = { Text(if (existing == null) "Nuevo circuito" else "Editar circuito ${existing.code}") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -556,6 +671,14 @@ private fun AddCircuitDialog(projectId: String, nextCode: String, defaultVoltage
                         circuitTypes.forEach { t -> DropdownMenuItem(text = { Text(t) }, onClick = { type = t; expanded = false }) }
                     }
                 }
+                if (rooms.isNotEmpty()) {
+                    OptionalEntityDropdown(
+                        label = "Ambiente principal (opcional)",
+                        options = rooms.map { it.id to it.name },
+                        selectedId = roomId,
+                        onSelected = { roomId = it }
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = powerW, onValueChange = { powerW = it }, label = { Text("Potencia (W)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = lengthM, onValueChange = { lengthM = it }, label = { Text("Longitud (m)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f))
@@ -569,19 +692,24 @@ private fun AddCircuitDialog(projectId: String, nextCode: String, defaultVoltage
         confirmButton = {
             Button(
                 onClick = {
+                    val base = existing ?: CircuitEntity(
+                        id = UUID.randomUUID().toString(),
+                        projectId = projectId,
+                        code = code,
+                        name = name,
+                        voltageV = defaultVoltage
+                    )
                     onSave(
-                        CircuitEntity(
-                            id = UUID.randomUUID().toString(),
-                            projectId = projectId,
+                        base.copy(
                             code = code,
                             name = name,
                             circuitType = type,
                             phases = phases,
-                            voltageV = defaultVoltage,
                             powerW = powerW.replace(',', '.').toDoubleOrNull() ?: 0.0,
                             lengthM = lengthM.replace(',', '.').toDoubleOrNull() ?: 0.0,
                             sectionMm2 = sectionMm2.replace(',', '.').toDoubleOrNull() ?: 0.0,
-                            protectionLabel = protection
+                            protectionLabel = protection,
+                            roomId = roomId
                         )
                     )
                 },
@@ -596,24 +724,25 @@ private fun AddCircuitDialog(projectId: String, nextCode: String, defaultVoltage
 @Composable
 private fun AddPointDialog(
     projectId: String,
+    existing: ElectricalPointEntity? = null,
     rooms: List<RoomEntity>,
     circuits: List<CircuitEntity>,
     onDismiss: () -> Unit,
     onSave: (ElectricalPointEntity) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf("TUG") }
-    var qty by remember { mutableStateOf("1") }
-    var powerW by remember { mutableStateOf("150") }
-    var roomId by remember { mutableStateOf(rooms.firstOrNull()?.id) }
-    var circuitId by remember { mutableStateOf(circuits.firstOrNull()?.id) }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var type by remember { mutableStateOf(existing?.pointType ?: "TUG") }
+    var qty by remember { mutableStateOf((existing?.quantity ?: 1).toString()) }
+    var powerW by remember { mutableStateOf((existing?.powerW ?: 150.0).toString()) }
+    var roomId by remember { mutableStateOf(existing?.roomId ?: rooms.firstOrNull()?.id) }
+    var circuitId by remember { mutableStateOf(existing?.circuitId ?: circuits.firstOrNull()?.id) }
     var typeExpanded by remember { mutableStateOf(false) }
     var roomExpanded by remember { mutableStateOf(false) }
     var circuitExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo punto de utilización") },
+        title = { Text(if (existing == null) "Nuevo punto de utilización" else "Editar punto") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExposedDropdownMenuBox(expanded = typeExpanded, onExpandedChange = { typeExpanded = it }) {
@@ -662,10 +791,13 @@ private fun AddPointDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val base = existing ?: ElectricalPointEntity(
+                        id = UUID.randomUUID().toString(),
+                        projectId = projectId,
+                        name = name
+                    )
                     onSave(
-                        ElectricalPointEntity(
-                            id = UUID.randomUUID().toString(),
-                            projectId = projectId,
+                        base.copy(
                             roomId = roomId,
                             circuitId = circuitId,
                             pointType = type,

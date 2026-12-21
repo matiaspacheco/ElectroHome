@@ -307,6 +307,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val devices = database.automationDao().getAllDevicesOnce()
         val rules = database.automationDao().getAllRulesOnce()
         val docs = database.documentDao().getAllDocumentsOnce()
+        val conduits = database.conduitDao().getAllConduitsOnce()
+        val links = database.boardCircuitLinkDao().getAllLinksOnce()
         projectRepository.buildFullBackupJson(
             preferences = prefs,
             catalogComponents = catalog,
@@ -318,7 +320,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             electricalPoints = points,
             automationDevices = devices,
             automationRules = rules,
-            documents = docs
+            documents = docs,
+            conduits = conduits,
+            boardCircuitLinks = links
         )
     }
 
@@ -333,7 +337,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             electricalPoints = database.electricalDao().getAllPointsOnce(),
             automationDevices = database.automationDao().getAllDevicesOnce(),
             automationRules = database.automationDao().getAllRulesOnce(),
-            documents = database.documentDao().getAllDocumentsOnce()
+            documents = database.documentDao().getAllDocumentsOnce(),
+            conduits = database.conduitDao().getAllConduitsOnce(),
+            boardCircuitLinks = database.boardCircuitLinkDao().getAllLinksOnce()
         )
     }
 
@@ -374,6 +380,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val validProjectIds = payload.projects.map { it.id }.toSet()
                         val validBoards = payload.boards.filter { it.projectId in validProjectIds }
+                        val validBoardIds = validBoards.map { it.id }.toSet()
                         if (validBoards.isNotEmpty()) {
                             boardRepository.restoreAll(
                                 boards = validBoards,
@@ -383,16 +390,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val validRooms = payload.rooms.filter { it.projectId in validProjectIds }
                         val validCircuits = payload.circuits.filter { it.projectId in validProjectIds }
+                        val validCircuitIds = validCircuits.map { it.id }.toSet()
                         val validPoints = payload.electricalPoints.filter { it.projectId in validProjectIds }
                         val validDevices = payload.automationDevices.filter { it.projectId in validProjectIds }
                         val validRules = payload.automationRules.filter { it.projectId in validProjectIds }
                         val validDocs = payload.documents.filter { it.projectId in validProjectIds }
+                        val validConduits = payload.conduits.filter { it.projectId in validProjectIds }
+                        val validLinks = payload.boardCircuitLinks.filter {
+                            it.boardId in validBoardIds && it.circuitId in validCircuitIds
+                        }
                         if (validRooms.isNotEmpty()) database.electricalDao().upsertRooms(validRooms)
                         if (validCircuits.isNotEmpty()) database.electricalDao().upsertCircuits(validCircuits)
                         if (validPoints.isNotEmpty()) database.electricalDao().upsertPoints(validPoints)
                         if (validDevices.isNotEmpty()) database.automationDao().upsertDevices(validDevices)
                         if (validRules.isNotEmpty()) database.automationDao().upsertRules(validRules)
                         if (validDocs.isNotEmpty()) database.documentDao().upsertDocuments(validDocs)
+                        if (validConduits.isNotEmpty()) database.conduitDao().upsertConduits(validConduits)
+                        if (validLinks.isNotEmpty()) database.boardCircuitLinkDao().upsertLinks(validLinks)
                         Triple(restoredProjects, payload.catalogComponents.size, validBoards.size)
                     }
                 }

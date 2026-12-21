@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -31,8 +33,18 @@ interface ElectricalDao {
     @Query("SELECT * FROM circuits")
     suspend fun getAllCircuitsOnce(): List<CircuitEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertCircuit(circuit: CircuitEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCircuitIfAbsent(circuit: CircuitEntity): Long
+
+    @Update
+    suspend fun updateCircuit(circuit: CircuitEntity)
+
+    @Transaction
+    suspend fun upsertCircuit(circuit: CircuitEntity) {
+        if (insertCircuitIfAbsent(circuit) == -1L) {
+            updateCircuit(circuit)
+        }
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCircuits(circuits: List<CircuitEntity>)
@@ -107,3 +119,55 @@ interface DocumentDao {
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun deleteDocument(id: String)
 }
+
+@Dao
+interface ConduitDao {
+    @Query("SELECT * FROM conduits WHERE project_id = :projectId ORDER BY name ASC")
+    fun observeConduitsByProject(projectId: String): Flow<List<ConduitEntity>>
+
+    @Query("SELECT * FROM conduits")
+    suspend fun getAllConduitsOnce(): List<ConduitEntity>
+
+    @Query("SELECT * FROM conduits WHERE project_id = :projectId ORDER BY name ASC")
+    suspend fun getConduitsByProjectOnce(projectId: String): List<ConduitEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertConduit(conduit: ConduitEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertConduits(conduits: List<ConduitEntity>)
+
+    @Query("DELETE FROM conduits WHERE id = :id")
+    suspend fun deleteConduit(id: String)
+}
+
+@Dao
+interface BoardCircuitLinkDao {
+    @Query("SELECT * FROM board_circuit_links WHERE board_id = :boardId")
+    fun observeLinksByBoard(boardId: String): Flow<List<BoardCircuitLinkEntity>>
+
+    @Query("SELECT * FROM board_circuit_links")
+    suspend fun getAllLinksOnce(): List<BoardCircuitLinkEntity>
+
+    @Query("SELECT * FROM board_circuit_links WHERE board_id = :boardId")
+    suspend fun getLinksByBoardOnce(boardId: String): List<BoardCircuitLinkEntity>
+
+    @Query("SELECT * FROM board_circuit_links WHERE board_id = :boardId AND circuit_id = :circuitId LIMIT 1")
+    suspend fun getLinkOnce(boardId: String, circuitId: String): BoardCircuitLinkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLinkIfAbsent(link: BoardCircuitLinkEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLink(link: BoardCircuitLinkEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLinks(links: List<BoardCircuitLinkEntity>)
+
+    @Query("DELETE FROM board_circuit_links WHERE id = :id")
+    suspend fun deleteLink(id: String)
+
+    @Query("DELETE FROM board_circuit_links WHERE board_id = :boardId AND circuit_id = :circuitId")
+    suspend fun deleteLinkByBoardAndCircuit(boardId: String, circuitId: String)
+}
+

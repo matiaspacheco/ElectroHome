@@ -339,7 +339,9 @@ private fun ElectroHomeAppRoot(
                             devices = workspaceState.automationDevices,
                             rules = workspaceState.automationRules,
                             sections = sections,
-                            versionTag = versionTag
+                            versionTag = versionTag,
+                            conduits = workspaceState.conduits,
+                            circuitLinks = workspaceState.primaryBoardCircuitLinks
                         )
                     }
                 }.onSuccess { result ->
@@ -385,7 +387,9 @@ private fun ElectroHomeAppRoot(
                             devices = workspaceState.automationDevices,
                             rules = workspaceState.automationRules,
                             sections = sections,
-                            versionTag = versionTag
+                            versionTag = versionTag,
+                            conduits = workspaceState.conduits,
+                            circuitLinks = workspaceState.primaryBoardCircuitLinks
                         )
                     }
                     val safeSlug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "proyecto" }
@@ -598,6 +602,12 @@ private fun ElectroHomeAppRoot(
                                 onResetTerminalAnchor = panelViewModel::resetSingleTerminalAnchor,
                                 onResetAllTerminalAnchors = panelViewModel::resetAllTerminalAnchors,
                                 onNotifyTerminalsSaved = panelViewModel::notifyTerminalsSaved,
+                                onIncorporateCircuit = { c -> panelViewModel.incorporateCircuitToBoard(c) },
+                                onUpdateCircuitLink = panelViewModel::updateCircuitLink,
+                                onRemoveCircuitLink = panelViewModel::removeCircuitLink,
+                                onSaveConduit = panelViewModel::saveConduit,
+                                onDeleteConduit = panelViewModel::deleteConduit,
+                                onSetEarthingScheme = panelViewModel::setEarthingScheme,
                                 onUndo = panelViewModel::undo,
                                 onRedo = panelViewModel::redo
                             )
@@ -617,7 +627,9 @@ private fun ElectroHomeAppRoot(
                                 onSaveCircuit = workspaceViewModel::saveCircuit,
                                 onDeleteCircuit = workspaceViewModel::deleteCircuit,
                                 onSavePoint = workspaceViewModel::savePoint,
-                                onDeletePoint = workspaceViewModel::deletePoint
+                                onDeletePoint = workspaceViewModel::deletePoint,
+                                onSaveConduit = workspaceViewModel::saveConduit,
+                                onDeleteConduit = workspaceViewModel::deleteConduit
                             )
                         }
 

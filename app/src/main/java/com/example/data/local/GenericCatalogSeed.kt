@@ -258,6 +258,118 @@ object GenericCatalogSeed {
             searchAliases = "prensaestopa,identificador,etiqueta,tapa ciega,accesorio",
             isGeneric = true,
             isCustom = false
+        ),
+        // Ampliación Catálogo Maestro (v1.2.0): Interruptor general, DPS T1/T3, Barras y Borneras L/N/PE, Puente, Riel DIN
+        genericDin(
+            id = "gen_ig_2p_40",
+            family = ComponentFamily.TERMOMAGNETICO,
+            name = "Interruptor General 2P 40A",
+            description = "Interruptor general de cabecera genérico para tablero seccional o principal (a confirmar con proyecto).",
+            poles = 2, currentA = 40.0, voltageV = 230, curve = "C", breakingKa = 6.0,
+            dinModules = 2, widthMm = 36.0, section = "4 - 25 mm²",
+            aliases = "interruptor general,ig,cabecera,corte general"
+        ),
+        genericDin(
+            id = "gen_dps_t1_4p",
+            family = ComponentFamily.DPS,
+            name = "DPS Tipo 1 · 4P (Descarga directa)",
+            description = "Descargador tipo 1 genérico para acometida principal. Verificar parámetros Iimp y Up con fabricante.",
+            poles = 4, currentA = 0.0, voltageV = 440,
+            dinModules = 4, widthMm = 72.0, section = "6 - 25 mm²",
+            aliases = "dps tipo 1,spd tipo 1,descarga directa,rayo"
+        ),
+        genericDin(
+            id = "gen_dps_t3_2p",
+            family = ComponentFamily.DPS,
+            name = "DPS Tipo 3 · 2P (Protección fina)",
+            description = "Descargador tipo 3 genérico para equipos sensibles. Confirmar coordinación con DPS T1/T2.",
+            poles = 2, currentA = 0.0, voltageV = 275,
+            dinModules = 1, widthMm = 18.0, section = "1.5 - 4 mm²",
+            aliases = "dps tipo 3,spd tipo 3,proteccion fina,sensible"
+        ),
+        genericDin(
+            id = "gen_barra_fase_l",
+            family = ComponentFamily.BARRA,
+            name = "Barra de Distribución de Fase (L)",
+            description = "Barra distribuidora genérica para fases (L). Mantener estrictamente aislada de Neutro (N) y Tierra (PE).",
+            poles = 1, currentA = 80.0, voltageV = 400,
+            dinModules = 4, widthMm = 72.0, section = "4 - 16 mm²",
+            aliases = "barra fase,distribuidor fase,barra l,peine fase"
+        ),
+        genericDin(
+            id = "gen_barra_neutro_n",
+            family = ComponentFamily.BARRA,
+            name = "Barra de Neutro (N) · 8 bornes",
+            description = "Barra exclusiva de Neutro (N) genérica aislada del chasis. NO unir genéricamente con PE dentro del tablero.",
+            poles = 1, currentA = 80.0, voltageV = 230,
+            dinModules = 4, widthMm = 72.0, section = "1.5 - 16 mm²",
+            aliases = "barra neutro,neutro,barra n,azul,n"
+        ),
+        genericDin(
+            id = "gen_barra_pe",
+            family = ComponentFamily.BARRA,
+            name = "Barra de Puesta a Tierra (PE) · 8 bornes",
+            description = "Barra exclusiva de puesta a tierra (PE) verde/amarillo genérica. Separada del Neutro (N) dentro del tablero.",
+            poles = 1, currentA = 80.0, voltageV = 0,
+            dinModules = 4, widthMm = 72.0, section = "1.5 - 16 mm²",
+            aliases = "barra tierra,puesta a tierra,barra pe,pe,verde amarillo"
+        ),
+        genericDin(
+            id = "gen_born_dist_2p",
+            family = ComponentFamily.BORNERA,
+            name = "Bornera de Distribución Modular",
+            description = "Bornera de distribución genérica para derivación ordenada de salidas dentro del tablero.",
+            poles = 2, currentA = 41.0, voltageV = 400,
+            dinModules = 2, widthMm = 36.0, section = "1.5 - 10 mm²",
+            aliases = "bornera distribucion,repartidor,derivacion,bornes"
+        ),
+        genericDin(
+            id = "gen_born_neutro_n",
+            family = ComponentFamily.BORNERA,
+            name = "Bornera de Neutro (N) · Configurable",
+            description = "Bloque de borneras exclusivas para Neutro (N) de circuitos de salida. Mantener aislada de PE.",
+            poles = 4, currentA = 32.0, voltageV = 230,
+            dinModules = 3, widthMm = 54.0, section = "0.75 - 10 mm²",
+            aliases = "bornera neutro,bornera n,neutro salida,azul"
+        ),
+        genericDin(
+            id = "gen_born_pe",
+            family = ComponentFamily.BORNERA,
+            name = "Bornera de Protección (PE) · Configurable",
+            description = "Bloque de borneras exclusivas para conductor de protección a tierra (PE) hacia los circuitos.",
+            poles = 4, currentA = 32.0, voltageV = 0,
+            dinModules = 3, widthMm = 54.0, section = "0.75 - 10 mm²",
+            aliases = "bornera tierra,bornera pe,proteccion tierra,pe"
+        ),
+        genericDin(
+            id = "gen_salida_circuito",
+            family = ComponentFamily.SALIDA_CIRCUITO,
+            name = "Salida de Circuito (L / N / PE)",
+            description = "Elemento físico conectable que marca la salida de un circuito desde el tablero hacia su canalización externa. Mantiene bornes L, N y PE separados.",
+            poles = 3, currentA = 32.0, voltageV = 230,
+            dinModules = 2, widthMm = 36.0, section = "0.75 - 10 mm²",
+            aliases = "salida de circuito,salida circuito,salida,borne salida,canalizacion"
+        ),
+        genericDin(
+            id = "gen_puente_elec",
+            family = ComponentFamily.BARRA,
+            name = "Puente Eléctrico Aislado",
+            description = "Puente conductor aislado genérico para vincular bornes contiguos del mismo potencial.",
+            poles = 1, currentA = 40.0, voltageV = 400,
+            dinModules = 1, widthMm = 18.0, section = "2.5 - 10 mm²",
+            aliases = "puente electrico,puente,jumper,peine"
+        ),
+        CatalogComponentEntity(
+            id = "gen_riel_din_35",
+            family = ComponentFamily.CANALETA.name,
+            name = "Riel DIN 35 mm (Soporte modular)",
+            description = "Perfil metálico normalizado DIN 35×7,5 mm genérico para montaje de protecciones y borneras.",
+            widthMm = 35.0, heightMm = 7.5,
+            dinModules = 0,
+            mountingType = MountingType.RIEL_DIN.name,
+            searchAliases = "riel din,riel 35mm,soporte din,omega",
+            isGeneric = true,
+            isCustom = false
         )
     )
 

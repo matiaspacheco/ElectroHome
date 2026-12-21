@@ -39,5 +39,8 @@ data class BoardPlacementEntity(
     @ColumnInfo(name = "rotation_deg") val rotationDeg: Int = 0,
     @ColumnInfo(name = "is_generic") val isGeneric: Boolean = true,
     @ColumnInfo(name = "notes") val notes: String = "",
-    @ColumnInfo(name = "terminals_json") val terminalsJson: String = ""
+    @ColumnInfo(name = "terminals_json") val terminalsJson: String = "",
+    @ColumnInfo(name = "zone_id") val zoneId: String = "PROTECCIONES_CIRCUITO",
+    @ColumnInfo(name = "circuit_id") val circuitId: String? = null,
+    @ColumnInfo(name = "terminal_capacity") val terminalCapacity: Int = 0
 )

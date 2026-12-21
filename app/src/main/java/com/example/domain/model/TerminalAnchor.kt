@@ -184,6 +184,11 @@ object TerminalAnchorDefaults {
                     }
                 }
             }
+            "SALIDA_CIRCUITO" -> listOf(
+                TerminalAnchor("in_l", "L (Fase)", TerminalDirection.ENTRADA.name, 0.20f, 0.14f),
+                TerminalAnchor("in_n", "N (Neutro)", TerminalDirection.NEUTRO.name, 0.50f, 0.14f),
+                TerminalAnchor("in_pe", "PE (Tierra)", TerminalDirection.TIERRA.name, 0.80f, 0.14f)
+            )
             else -> listOf(
                 TerminalAnchor("in_1", "Entrada", TerminalDirection.ENTRADA.name, 0.5f, TOP_Y),
                 TerminalAnchor("out_1", "Salida", TerminalDirection.SALIDA.name, 0.5f, BOTTOM_Y)
@@ -209,9 +214,49 @@ object TerminalAnchorDefaults {
         return list
     }
 
+    fun forBarOrTerminalBlock(
+        family: String,
+        label: String,
+        poles: Int,
+        moduleWidth: Int,
+        terminalCapacity: Int
+    ): List<TerminalAnchor> {
+        val lower = label.lowercase(Locale.getDefault())
+        val isNeutral = lower.contains("neutro") || lower.contains("barra n") || lower.contains("bornera n") || lower.contains(" (n)") || lower.endsWith(" n")
+        val isPe = lower.contains("tierra") || lower.contains(" pe") || lower.contains("(pe)") || lower.contains("puesta a tierra") || lower.contains("barra pe") || lower.contains("bornera pe")
+        val dir = when {
+            isPe -> TerminalDirection.TIERRA.name
+            isNeutral -> TerminalDirection.NEUTRO.name
+            else -> null
+        }
+        val prefix = when {
+            isPe -> "PE"
+            isNeutral -> "N"
+            else -> null
+        }
+        if (dir != null && prefix != null) {
+            val count = if (terminalCapacity > 0) terminalCapacity.coerceIn(2, 16) else (if (family == "BARRA") moduleWidth.coerceIn(3, 8) else poles.coerceIn(2, 8))
+            return List(count) { idx ->
+                val x = (idx + 0.5f) / count
+                val y = if (family == "BARRA") 0.52f else if (idx % 2 == 0) 0.22f else 0.78f
+                TerminalAnchor("${prefix.lowercase(Locale.getDefault())}_${idx + 1}", "$prefix${idx + 1}", dir, x, y)
+            }
+        }
+        return forFamily(family, poles, moduleWidth)
+    }
+
     fun resolveForPlacement(placement: BoardPlacementEntity): List<TerminalAnchor> {
         val decoded = TerminalAnchorCodec.decode(placement.terminalsJson)
         if (decoded.isNotEmpty()) return decoded
+        if (placement.family == "BARRA" || placement.family == "BORNERA") {
+            return forBarOrTerminalBlock(
+                family = placement.family,
+                label = placement.label,
+                poles = placement.poles,
+                moduleWidth = placement.moduleWidth,
+                terminalCapacity = placement.terminalCapacity
+            )
+        }
         return forFamily(placement.family, placement.poles, placement.moduleWidth)
     }
 

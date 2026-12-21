@@ -18,8 +18,8 @@ android {
     applicationId = "com.aistudio.electrohome.mpqrxk"
     minSdk = 24
     targetSdk = 37
-    versionCode = 6
-    versionName = "1.1.0"
+    versionCode = 8
+    versionName = "1.3.0"
 
     val buildDate = SimpleDateFormat("yyyy-MM-dd").format(Date())
     buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")

@@ -49,5 +49,12 @@ data class BoardConnectionEntity(
     @ColumnInfo(name = "notes") val notes: String = "",
     @ColumnInfo(name = "from_terminal_id") val fromTerminalId: String = "",
     @ColumnInfo(name = "to_terminal_id") val toTerminalId: String = "",
-    @ColumnInfo(name = "circuit_code") val circuitCode: String = ""
+    @ColumnInfo(name = "circuit_code") val circuitCode: String = "",
+    @ColumnInfo(name = "circuit_id") val circuitId: String? = null,
+    @ColumnInfo(name = "insulation_type") val insulationType: String = "",
+    @ColumnInfo(name = "conductor_material") val conductorMaterial: String = "Cobre",
+    @ColumnInfo(name = "conductor_count") val conductorCount: Int = 1,
+    @ColumnInfo(name = "length_m") val lengthM: Double = 0.0,
+    @ColumnInfo(name = "ambient_temp_c") val ambientTempC: Double = 40.0,
+    @ColumnInfo(name = "install_method") val installMethod: String = ""
 )

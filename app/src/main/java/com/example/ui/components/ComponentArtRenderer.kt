@@ -50,6 +50,7 @@ fun familyAccentColor(family: String): Color = when (family) {
     "TRANSFORMADOR" -> Color(0xFF334155)
     "FUENTE" -> Color(0xFF1E293B)
     "BORNERA" -> Color(0xFF64748B)
+    "SALIDA_CIRCUITO" -> Color(0xFF0F766E)
     "BARRA" -> Color(0xFFD97706)
     "CONDUCTOR" -> Color(0xFFE53935)
     "TERMINAL" -> Color(0xFF0D9488)
@@ -479,6 +480,39 @@ fun DrawScope.drawTechnicalDeviceArt(
                 topLeft = Offset(x + 4f, bodyTop + bodyH * 0.46f),
                 size = Size((w - 8f).coerceAtLeast(6f), 4.5f)
             )
+        }
+
+        "SALIDA_CIRCUITO" -> {
+            // Color-coded L / N / PE top terminal ports + conduit exit arrow toward external installation
+            val portY = bodyTop + 6f
+            val portR = (min(w * 0.09f, 5.5f)).coerceAtLeast(3.2f)
+            val lX = x + w * 0.20f
+            val nX = x + w * 0.50f
+            val peX = x + w * 0.80f
+            drawCircle(color = Color(0xFFE53935), radius = portR, center = Offset(lX, portY))
+            drawCircle(color = Color(0xFF1E88E5), radius = portR, center = Offset(nX, portY))
+            drawCircle(color = Color(0xFF2E9E45), radius = portR, center = Offset(peX, portY))
+            // Conductor channel lines converging neatly into the exit port
+            val exitY = bodyBottom - 6f
+            val cx = x + w / 2f
+            drawLine(Color(0xFFE53935).copy(alpha = 0.7f), Offset(lX, portY + portR), Offset(cx - 5f, exitY - 12f), strokeWidth = 2f)
+            drawLine(Color(0xFF1E88E5).copy(alpha = 0.7f), Offset(nX, portY + portR), Offset(cx, exitY - 12f), strokeWidth = 2f)
+            drawLine(Color(0xFF2E9E45).copy(alpha = 0.7f), Offset(peX, portY + portR), Offset(cx + 5f, exitY - 12f), strokeWidth = 2f)
+            // Teal exit collar + downward arrow
+            drawRoundRect(
+                color = accent.copy(alpha = 0.16f),
+                topLeft = Offset(x + w * 0.16f, exitY - 16f),
+                size = Size(w * 0.68f, 16f),
+                cornerRadius = CornerRadius(4f, 4f)
+            )
+            val p = paints.symbolPath
+            p.reset()
+            p.moveTo(cx, exitY - 13f)
+            p.lineTo(cx, exitY - 4f)
+            p.moveTo(cx - 4.5f, exitY - 8f)
+            p.lineTo(cx, exitY - 3.5f)
+            p.lineTo(cx + 4.5f, exitY - 8f)
+            drawPath(p, color = accent, style = Stroke(width = 2.1f, cap = StrokeCap.Round))
         }
 
         else -> {

@@ -30,7 +30,7 @@ enum class PanelCatalogCategory(val label: String, val shortLabel: String) {
                 "BARRA" -> DISTRIBUCION
                 "MEDIDOR" -> MEDICION
                 "FUENTE", "TRANSFORMADOR" -> ALIMENTACION
-                "BORNERA", "CONDUCTOR", "TERMINAL" -> CONEXIONES_TERMINALES
+                "BORNERA", "SALIDA_CIRCUITO", "CONDUCTOR", "TERMINAL" -> CONEXIONES_TERMINALES
                 "GABINETE", "CANALETA", "ACCESORIO" -> GABINETES_ACCESORIOS
                 else -> GABINETES_ACCESORIOS
             }
@@ -115,6 +115,11 @@ object ComponentVisualGuide {
             shortDescription = "Ordena y vincula conductores dentro del tablero.",
             whatIsItFor = "Facilita la conexión limpia entre el cableado interno del tablero y los cables que salen hacia los ambientes de la vivienda.",
             connectionSummary = "Entradas internas superiores y salidas hacia la instalación inferiores."
+        )
+        "SALIDA_CIRCUITO" -> BeginnerGuideText(
+            shortDescription = "Punto físico donde un circuito sale del tablero hacia la instalación.",
+            whatIsItFor = "Representa la salida conectable de un circuito del proyecto (por ejemplo C1 - Iluminación dormitorio). Reúne bornes separados para Fase (L), Neutro (N) y Tierra (PE) y enlaza con la canalización externa.",
+            connectionSummary = "Conectá L desde la térmica del circuito, N desde su barra/bornera de neutro y PE desde la barra/bornera de tierra."
         )
         "CONDUCTOR" -> BeginnerGuideText(
             shortDescription = "Cable aislado para transportar energía o señal.",

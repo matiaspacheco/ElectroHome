@@ -7,10 +7,12 @@ import com.example.automation.AutomationSimulator
 import com.example.automation.CompatibilityIssue
 import com.example.data.local.AutomationDeviceEntity
 import com.example.data.local.AutomationRuleEntity
+import com.example.data.local.BoardCircuitLinkEntity
 import com.example.data.local.BoardConnectionEntity
 import com.example.data.local.BoardEntity
 import com.example.data.local.BoardPlacementEntity
 import com.example.data.local.CircuitEntity
+import com.example.data.local.ConduitEntity
 import com.example.data.local.DocumentEntity
 import com.example.data.local.ElectricalPointEntity
 import com.example.data.local.ElectroHomeDatabase
@@ -43,6 +45,8 @@ data class WorkspaceUiState(
     val boards: List<BoardEntity> = emptyList(),
     val primaryBoardPlacements: List<BoardPlacementEntity> = emptyList(),
     val primaryBoardConnections: List<BoardConnectionEntity> = emptyList(),
+    val primaryBoardCircuitLinks: List<BoardCircuitLinkEntity> = emptyList(),
+    val conduits: List<ConduitEntity> = emptyList(),
     val automationDevices: List<AutomationDeviceEntity> = emptyList(),
     val automationRules: List<AutomationRuleEntity> = emptyList(),
     val documents: List<DocumentEntity> = emptyList(),
@@ -61,6 +65,8 @@ class EngineeringWorkspaceViewModel(application: Application) : AndroidViewModel
     private val automationDao = db.automationDao()
     private val boardDao = db.boardDao()
     private val documentDao = db.documentDao()
+    private val conduitDao = db.conduitDao()
+    private val linkDao = db.boardCircuitLinkDao()
 
     private val selectedProjectIdFlow = MutableStateFlow<String?>(null)
     private val demandFactorFlow = MutableStateFlow(0.8)
@@ -75,16 +81,28 @@ class EngineeringWorkspaceViewModel(application: Application) : AndroidViewModel
         projects.firstOrNull { it.id == selectedId }?.id ?: projects.firstOrNull()?.id
     }.distinctUntilChanged()
 
+    private data class BoardBundle(
+        val boards: List<BoardEntity> = emptyList(),
+        val placements: List<BoardPlacementEntity> = emptyList(),
+        val connections: List<BoardConnectionEntity> = emptyList(),
+        val links: List<BoardCircuitLinkEntity> = emptyList()
+    )
+
     private val boardDataFlow = activeProjectIdFlow.flatMapLatest { pid ->
-        if (pid == null) flowOf(Triple(emptyList(), emptyList(), emptyList()))
+        if (pid == null) flowOf(BoardBundle())
         else boardDao.observeBoardsByProject(pid).flatMapLatest { boards ->
             val firstId = boards.firstOrNull()?.id
-            if (firstId == null) flowOf(Triple(boards, emptyList(), emptyList()))
+            if (firstId == null) flowOf(BoardBundle(boards = boards))
             else combine(
                 boardDao.observePlacements(firstId),
-                boardDao.observeConnections(firstId)
-            ) { pl, co -> Triple(boards, pl, co) }
+                boardDao.observeConnections(firstId),
+                linkDao.observeLinksByBoard(firstId)
+            ) { pl, co, links -> BoardBundle(boards, pl, co, links) }
         }
+    }
+
+    private val conduitsFlow = activeProjectIdFlow.flatMapLatest { pid ->
+        if (pid == null) flowOf(emptyList()) else conduitDao.observeConduitsByProject(pid)
     }
 
     private val electricalBundleFlow = activeProjectIdFlow.flatMapLatest { pid ->
@@ -109,11 +127,11 @@ class EngineeringWorkspaceViewModel(application: Application) : AndroidViewModel
         projectDao.observeAll(),
         activeProjectIdFlow,
         electricalBundleFlow,
-        boardDataFlow,
+        combine(boardDataFlow, conduitsFlow) { b, c -> b to c },
         combine(autoAndDocsFlow, demandFactorFlow) { a, f -> a to f }
-    ) { projects, activeId, elec, boardData, (autoDocs, df) ->
+    ) { projects, activeId, elec, (boardData, conduits), (autoDocs, df) ->
         val activeProject = projects.firstOrNull { it.id == activeId } ?: projects.firstOrNull()
-        val primaryBoard = boardData.first.firstOrNull()
+        val primaryBoard = boardData.boards.firstOrNull()
         val report = activeProject?.let {
             ElectricalCalculator.analyze(
                 project = it,
@@ -121,7 +139,7 @@ class EngineeringWorkspaceViewModel(application: Application) : AndroidViewModel
                 points = elec.third,
                 circuits = elec.second,
                 board = primaryBoard,
-                placements = boardData.second,
+                placements = boardData.placements,
                 demandFactor = df
             )
         }
@@ -132,9 +150,11 @@ class EngineeringWorkspaceViewModel(application: Application) : AndroidViewModel
             rooms = elec.first,
             circuits = elec.second,
             points = elec.third,
-            boards = boardData.first,
-            primaryBoardPlacements = boardData.second,
-            primaryBoardConnections = boardData.third,
+            boards = boardData.boards,
+            primaryBoardPlacements = boardData.placements,
+            primaryBoardConnections = boardData.connections,
+            primaryBoardCircuitLinks = boardData.links,
+            conduits = conduits,
             automationDevices = autoDocs.first,
             automationRules = autoDocs.second,
             documents = autoDocs.third,
@@ -204,6 +224,18 @@ class EngineeringWorkspaceViewModel(application: Application) : AndroidViewModel
         runCatching { electricalDao.deletePoint(id) }
             .onSuccess { _events.emit("Punto eliminado") }
             .onFailure { err -> _events.emit("Error al eliminar punto: ${err.message}") }
+    }
+
+    fun saveConduit(conduit: ConduitEntity) = viewModelScope.launch {
+        runCatching { conduitDao.upsertConduit(conduit.copy(name = conduit.name.trim())) }
+            .onSuccess { _events.emit("Canalización guardada: ${conduit.name.trim()}") }
+            .onFailure { err -> _events.emit("Error al guardar canalización: ${err.message}") }
+    }
+
+    fun deleteConduit(id: String) = viewModelScope.launch {
+        runCatching { conduitDao.deleteConduit(id) }
+            .onSuccess { _events.emit("Canalización eliminada") }
+            .onFailure { err -> _events.emit("Error al eliminar canalización: ${err.message}") }
     }
 
     // Etapa 5 CRUD

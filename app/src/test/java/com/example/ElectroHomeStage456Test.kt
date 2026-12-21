@@ -224,7 +224,7 @@ class ElectroHomeStage456Test {
         val parsed = backupManager.parseJson(json)
         assertTrue(parsed is BackupParseResult.Success)
         val payload = (parsed as BackupParseResult.Success).payload
-        assertEquals(4, payload.schemaVersion)
+        assertEquals(6, payload.schemaVersion)
         assertEquals(1, payload.rooms.size)
         assertEquals(1, payload.circuits.size)
         assertEquals(1, payload.electricalPoints.size)

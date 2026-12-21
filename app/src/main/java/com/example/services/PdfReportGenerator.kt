@@ -10,14 +10,23 @@ import com.example.automation.AutomationProtocol
 import com.example.core.util.DateFormatUtil
 import com.example.data.local.AutomationDeviceEntity
 import com.example.data.local.AutomationRuleEntity
+import com.example.data.local.BoardCircuitLinkEntity
 import com.example.data.local.BoardConnectionEntity
 import com.example.data.local.BoardEntity
 import com.example.data.local.BoardPlacementEntity
 import com.example.data.local.CircuitEntity
+import com.example.data.local.ConduitEntity
 import com.example.data.local.ElectricalPointEntity
 import com.example.data.local.ProjectEntity
 import com.example.data.local.RoomEntity
+import com.example.domain.model.ConduitType
+import com.example.domain.model.ElectricalTerminalCompatibility
+import com.example.domain.model.PanelIntegrationValidator
+import com.example.domain.model.PanelZone
 import com.example.domain.model.SupplyType
+import com.example.domain.model.calculateConduitOccupancy
+import com.example.domain.model.linkedPointIds
+import com.example.domain.model.routeSegments
 import com.example.engineering.ElectricalCalculator
 import java.io.ByteArrayOutputStream
 
@@ -69,7 +78,9 @@ object PdfReportGenerator {
         devices: List<AutomationDeviceEntity>,
         rules: List<AutomationRuleEntity>,
         sections: PdfReportSections,
-        versionTag: String = "Rev 1.0"
+        versionTag: String = "Rev 1.0",
+        conduits: List<ConduitEntity> = emptyList(),
+        circuitLinks: List<BoardCircuitLinkEntity> = emptyList()
     ): GeneratedPdfResult {
         val doc = PdfDocument()
         var pageNum = 0
@@ -198,7 +209,66 @@ object PdfReportGenerator {
                 val pMap = placements.associateBy { it.id }
                 connections.forEach { conn ->
                     val circPart = if (conn.circuitCode.isNotBlank()) " [${conn.circuitCode}]" else ""
-                    line("  • ${pMap[conn.fromPlacementId]?.label ?: "?"} → ${pMap[conn.toPlacementId]?.label ?: "?"}$circPart | ${conn.wireType} ${conn.sectionMm2} (${conn.terminalFrom}→${conn.terminalTo})", mutedPaint, 11.5f)
+                    val meta = buildString {
+                        if (conn.conductorMaterial.isNotBlank()) append(" ${conn.conductorMaterial}")
+                        if (conn.insulationType.isNotBlank()) append(" (${conn.insulationType})")
+                        if (conn.lengthM > 0.0) append(" ${conn.lengthM}m")
+                    }
+                    line("  • ${pMap[conn.fromPlacementId]?.label ?: "?"} → ${pMap[conn.toPlacementId]?.label ?: "?"}$circPart | ${conn.wireType} ${conn.sectionMm2}$meta (${conn.terminalFrom}→${conn.terminalTo})", mutedPaint, 11.5f)
+                }
+                y += 6f
+                // N & PE busbars / terminal blocks
+                val nBars = placements.filter { ElectricalTerminalCompatibility.isNeutralPlacement(it) }
+                val peBars = placements.filter { ElectricalTerminalCompatibility.isPePlacement(it) }
+                line("Barras / Borneras N (${nBars.size}) y PE (${peBars.size}) — separadas en tablero:")
+                (nBars + peBars).forEach { bar ->
+                    val cap = if (bar.terminalCapacity > 0) "${bar.terminalCapacity} bornes" else "cap. s/d"
+                    line("  • ${bar.label} [${PanelZone.fromName(bar.zoneId).shortLabel}] · $cap · ${bar.model}", mutedPaint, 11f)
+                }
+                y += 6f
+                // Unifilar text schematic summary + circuit links
+                val cMap = circuits.associateBy { it.id }
+                val condMap = conduits.associateBy { it.id }
+                line("Esquema unifilar y salidas vinculadas (${circuitLinks.size}/${circuits.size} circuitos):")
+                circuitLinks.forEach { l ->
+                    val c = cMap[l.circuitId]
+                    val prot = pMap[l.protectionPlacementId]?.label ?: "Sin prot."
+                    val sal = l.outputPlacementId?.let(pMap::get)?.label ?: "Sin salida"
+                    val neu = pMap[l.neutralPlacementId]?.label ?: "—"
+                    val pe = pMap[l.pePlacementId]?.label ?: "—"
+                    val out = condMap[l.outputConduitId]?.name ?: "Sin canalización"
+                    val lOk = if (connections.any { it.toPlacementId == l.outputPlacementId && it.wireType == "FASE" }) "L✓" else "L○"
+                    val nOk = if (connections.any { it.toPlacementId == l.outputPlacementId && it.wireType == "NEUTRO" }) "N✓" else "N○"
+                    val peOk = if (connections.any { it.toPlacementId == l.outputPlacementId && it.wireType == "PE" }) "PE✓" else "PE○"
+                    line("  • ${c?.code ?: l.circuitId} → $prot → $sal [$lOk $nOk $peOk] | N:$neu | PE:$pe | $out", mutedPaint, 11f)
+                }
+            }
+            y += 8f
+        }
+
+        // External Conduits / Canalizaciones
+        if (sections.includeBoardDiagram || sections.includeRoomsAndPoints) {
+            sectionHeader("Canalizaciones Externas (${conduits.size})")
+            if (conduits.isEmpty()) {
+                line("Sin canalizaciones externas registradas.")
+            } else {
+                val roomMap = rooms.associateBy { it.id }
+                val circMap = circuits.associateBy { it.id }
+                val ptMap = points.associateBy { it.id }
+                conduits.forEach { cond ->
+                    val occ = calculateConduitOccupancy(cond)
+                    val route = "${cond.originRoomId?.let(roomMap::get)?.name ?: "Tablero"}→${cond.destRoomId?.let(roomMap::get)?.name ?: "Destino s/d"}"
+                    line("• ${cond.name} [${ConduitType.fromName(cond.conduitType).shortLabel}] ${cond.material} · ${cond.diameterOrSize.ifBlank { "diám. s/d" }} · ${cond.lengthM}m · ${circMap[cond.circuitId]?.code ?: "s/cto"} ($route)")
+                    val segs = cond.routeSegments()
+                    if (segs.isNotEmpty()) {
+                        val segText = segs.joinToString(" → ") { "${it.kind.shortLabel}:${it.label}" + if (it.lengthM > 0) " (${it.lengthM}m)" else "" }
+                        line("   Recorrido: $segText", mutedPaint, 10.5f)
+                    }
+                    val pts = cond.linkedPointIds().mapNotNull(ptMap::get)
+                    if (pts.isNotEmpty()) {
+                        line("   Puntos vinculados: ${pts.joinToString(", ") { it.name }}", mutedPaint, 10.5f)
+                    }
+                    line("   Ocupación: ${occ.status.label} — ${occ.message}", mutedPaint, 11f)
                 }
             }
             y += 8f
@@ -239,12 +309,26 @@ object PdfReportGenerator {
             y += 8f
         }
 
-        // Validations
+        // Validations (electrical + board integration N/PE/coherence)
         if (sections.includeValidations) {
             sectionHeader("Verificaciones, Advertencias y Datos No Verificados")
             analysis.rules.forEach { r ->
                 line("• [${r.status.label.uppercase()}] ${r.title} — ${r.reason}")
                 line("   Fuente: ${r.source} · Edición: ${r.edition}", mutedPaint, 11f)
+            }
+            val intRules = PanelIntegrationValidator.evaluateBoardIntegration(
+                board = board,
+                placements = placements,
+                connections = connections,
+                circuits = circuits,
+                links = circuitLinks,
+                conduits = conduits,
+                rooms = rooms,
+                points = points
+            )
+            intRules.forEach { r ->
+                line("• [${r.status.label.uppercase()}] ${r.id} ${r.title} — ${r.message}")
+                line("   Acción: ${r.correction}", mutedPaint, 11f)
             }
         }
 

@@ -52,11 +52,18 @@ interface BoardDao {
     @Query("SELECT * FROM board_placements WHERE id = :placementId LIMIT 1")
     suspend fun getPlacementOnce(placementId: String): BoardPlacementEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertPlacement(placement: BoardPlacementEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPlacementIfAbsent(placement: BoardPlacementEntity): Long
 
     @androidx.room.Update
     suspend fun updatePlacement(placement: BoardPlacementEntity)
+
+    @Transaction
+    suspend fun upsertPlacement(placement: BoardPlacementEntity) {
+        if (insertPlacementIfAbsent(placement) == -1L) {
+            updatePlacement(placement)
+        }
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlacements(placements: List<BoardPlacementEntity>)
